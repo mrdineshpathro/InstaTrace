@@ -46,6 +46,13 @@
         <button class="nav-item" data-view="comments" type="button">
           <span class="nav-icon">❝</span><span>Comments</span>
         </button>
+        <button class="nav-item" data-view="ai" type="button">
+          <span class="nav-icon">✦</span><span>AI engine</span>
+          <span class="pill-dot" id="ai-nav-dot" title="Ollama status"></span>
+        </button>
+        <button class="nav-item" data-view="ai-settings" type="button">
+          <span class="nav-icon">⚙</span><span>AI models</span>
+        </button>
         <button class="nav-item" data-view="settings" type="button">
           <span class="nav-icon">⚙</span><span>Settings</span>
         </button>
@@ -402,6 +409,191 @@
               <thead><tr><th>Date</th><th>Source</th><th>Type</th><th>Likes</th><th>Comments</th><th>Skipped</th></tr></thead>
               <tbody id="imports-body"><tr><td colspan="6"><p class="empty">No imports recorded.</p></td></tr></tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================================================== AI -->
+      <section class="view" id="view-ai">
+        <div class="card ai-hero">
+          <div class="card-head">
+            <div>
+              <h2>Local AI intelligence</h2>
+              <p class="muted">Ollama runs on this machine. No cloud API, no API key and no automatic model loading.</p>
+            </div>
+            <div class="head-actions">
+              <span class="pill pill-idle" id="ai-status-pill">CHECKING</span>
+              <button class="btn btn-sm btn-ghost" id="ai-refresh" type="button">Refresh</button>
+            </div>
+          </div>
+          <div class="ai-status-row">
+            <div class="ai-status-item"><span>Engine</span><b id="ai-engine-label">Detecting…</b></div>
+            <div class="ai-status-item"><span>Endpoint</span><b class="mono" id="ai-endpoint">—</b></div>
+            <div class="ai-status-item"><span>Installed models</span><b id="ai-model-count">0</b></div>
+            <div class="ai-status-item"><span>Loaded now</span><b id="ai-loaded-count">0</b></div>
+          </div>
+          <div class="ai-toolbar">
+            <label class="ai-model-pick">Model
+              <select id="ai-model-select"><option value="">No model detected</option></select>
+            </label>
+            <button class="btn btn-primary btn-sm" id="ai-analyze-btn" type="button" disabled>
+              <span class="btn-glyph">✦</span> Analyze selected scan
+            </button>
+            <button class="btn btn-ghost btn-sm" id="ai-unload-btn" type="button" disabled>Unload model</button>
+            <a class="btn btn-ghost btn-sm disabled" id="ai-report-link" href="#" download>AI report (.md)</a>
+            <button class="btn btn-ghost btn-sm" data-view="ai-settings" type="button">AI settings</button>
+          </div>
+          <div class="alert info hidden" id="ai-warning" role="status"></div>
+          <p class="hint">Every AI finding references its original saved source URL. Treat AI output as an
+            assistive lead, never as proof. The model receives only local search metadata, fenced as untrusted text.</p>
+        </div>
+
+        <div class="grid-2 ai-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Scan summary</h2>
+                <p class="muted" id="ai-summary-meta">No AI analysis yet.</p>
+              </div>
+              <span class="pill" id="ai-scan-pill">SCAN —</span>
+            </div>
+            <div class="ai-summary" id="ai-summary">
+              <p class="empty">Select a scan, then run a local AI analysis. AI never runs automatically.</p>
+            </div>
+            <div class="notes" id="ai-analysis-notes"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Research notes</h2>
+                <p class="muted">Grounded notes with their local source URLs.</p>
+              </div>
+            </div>
+            <div class="ai-notes" id="ai-notes"><p class="empty">Notes appear after analysis.</p></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>AI findings &amp; false-positive review</h2>
+              <p class="muted">Model category, verification, duplicate and false-positive signals for saved evidence.</p>
+            </div>
+            <span class="pill pill-cyan" id="ai-findings-count">0 findings</span>
+          </div>
+          <div class="table-wrap">
+            <table class="ai-findings-table">
+              <thead>
+                <tr><th>Source URL</th><th>Category</th><th>Verdict</th><th>Signals</th><th>Reason</th></tr>
+              </thead>
+              <tbody id="ai-findings-body"><tr><td colspan="5"><p class="empty">No AI findings yet.</p></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2 ai-grid">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Ask your saved results</h2>
+                <p class="muted">Natural-language questions answered only from this scan's local evidence.</p>
+              </div>
+              <span class="pill pill-amber">CITED</span>
+            </div>
+            <form id="ai-ask-form" class="ai-ask-form">
+              <label class="field-label" for="ai-question">Question</label>
+              <textarea id="ai-question" rows="3" maxlength="1000" placeholder="Which posts mention OSINT, and what sources support that?" required></textarea>
+              <div class="form-actions">
+                <button class="btn btn-secondary btn-sm" type="submit" id="ai-ask-btn">Ask local model</button>
+              </div>
+            </form>
+            <div class="ai-answer hidden" id="ai-answer"></div>
+            <div class="ai-q-history" id="ai-query-history"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>Dork suggestions</h2>
+                <p class="muted">AI-suggested public-content queries. Suggestions are not findings.</p>
+              </div>
+              <button class="btn btn-sm btn-ghost" id="ai-dorks-btn" type="button" disabled>Suggest dorks</button>
+            </div>
+            <div class="ai-dorks" id="ai-dorks"><p class="empty">Select a scan to generate suggestions.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= AI SETTINGS -->
+      <section class="view" id="view-ai-settings">
+        <form class="card" id="ai-settings-form" autocomplete="off">
+          <div class="card-head">
+            <div>
+              <h2>AI model settings</h2>
+              <p class="muted">Tuned for 8 GB RAM and a 4 GB NVIDIA GTX 1650. Settings are stored in <span class="mono" id="ai-settings-path">config/config.toml</span>.</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="submit" id="ai-settings-save">Save AI settings</button>
+          </div>
+
+          <div class="check-line ai-enable-line">
+            <input type="checkbox" id="ai-enabled">
+            <span><b>Enable local AI processing</b> <em>Runs only when you press Analyze or Ask. No background inference.</em></span>
+          </div>
+
+          <h3 class="form-section">Ollama connection</h3>
+          <div class="form-grid">
+            <label>Base URL<input type="text" id="ai-base-url" placeholder="http://127.0.0.1:11434" spellcheck="false"></label>
+            <label>Default model
+              <select id="ai-settings-model"><option value="">Auto-select recommended</option></select>
+            </label>
+            <label>Timeout (seconds)<input type="number" id="ai-timeout" min="5" max="600" step="5"></label>
+            <label>Keep model loaded<input type="text" id="ai-keep-alive" placeholder="2m" spellcheck="false"></label>
+          </div>
+
+          <h3 class="form-section">Context &amp; memory budget</h3>
+          <div class="form-grid">
+            <label>Context limit (tokens)<input type="number" id="ai-context-limit" min="512" max="131072" step="512"></label>
+            <label>Max output tokens<input type="number" id="ai-max-output" min="64" max="8192" step="64"></label>
+            <label>Evidence chars per request<input type="number" id="ai-evidence-chars" min="1000" max="60000" step="1000"></label>
+            <label>Batch size (records)<input type="number" id="ai-batch-size" min="1" max="40" step="1"></label>
+          </div>
+
+          <h3 class="form-section">CPU / GPU execution</h3>
+          <div class="form-grid">
+            <label>GPU layers<input type="number" id="ai-num-gpu" min="-1" max="999" step="1"></label>
+            <label>CPU threads<input type="number" id="ai-num-thread" min="0" max="128" step="1"></label>
+            <label>Temperature<input type="number" id="ai-temperature" min="0" max="2" step="0.1"></label>
+            <label>Retries on timeout / 5xx<input type="number" id="ai-retries" min="0" max="3" step="1"></label>
+          </div>
+          <p class="hint"><b>GTX 1650 4 GB:</b> keep the model at 3B parameters or less, context at 4096, and
+            GPU layers at <span class="mono">-1</span> (automatic). If Ollama runs out of VRAM, set GPU layers to
+            <span class="mono">0</span> for CPU or lower it until the model fits. Unload the model when finished.</p>
+
+          <div class="form-actions">
+            <button class="btn btn-primary btn-sm" type="submit">Save AI settings</button>
+            <button class="btn btn-ghost btn-sm" id="ai-settings-refresh" type="button">Re-detect models</button>
+            <button class="btn btn-ghost btn-sm" id="ai-settings-unload" type="button">Unload model</button>
+          </div>
+          <div class="alert info hidden" id="ai-settings-message" role="status"></div>
+        </form>
+
+        <div class="grid-2 ai-grid">
+          <div class="card">
+            <div class="card-head"><h2>Installed models</h2><span class="pill pill-cyan" id="ai-settings-count">0</span></div>
+            <div class="ai-model-list" id="ai-model-list"><p class="empty">Detecting Ollama…</p></div>
+          </div>
+          <div class="card hardware-card">
+            <div class="card-head"><h2>Recommended for this machine</h2><span class="pill pill-green">LOCAL</span></div>
+            <ul class="guardrails">
+              <li><b>qwen2.5:3b</b> — best small-model JSON reliability, roughly 2 GB quantized.</li>
+              <li><b>llama3.2:3b</b> — fast and reliable instruction following.</li>
+              <li><b>gemma2:2b</b> — lowest memory footprint.</li>
+              <li><b>mistral:7b-instruct-q4</b> — higher quality, near the 4 GB VRAM limit.</li>
+            </ul>
+            <pre class="ai-command">ollama pull qwen2.5:3b
+ollama serve</pre>
+            <p class="hint">No model is downloaded automatically. InstaTrace only calls the Ollama endpoint you configure.</p>
           </div>
         </div>
       </section>

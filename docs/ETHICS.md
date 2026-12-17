@@ -46,6 +46,29 @@ if a logged-out browser cannot see it, InstaTrace does not try to see it.
    publishing claims.
 7. **Minors and vulnerable people.** Do not use InstaTrace to profile minors.
 
+## AI-assisted analysis
+
+The v3 local AI layer is an assistant, not an authority. It reads only results
+already saved in your database and every finding keeps the source URL that
+InstaTrace recorded; it cannot create new evidence or fetch a page.
+
+- A citation proves that a **record exists**, not that the page is accurate,
+  current, lawful to use or about the right person. Open the source yourself.
+- Confidence scores are model output. Do not quote them as probabilities or as
+  proof of identity. AI verification never overrides URL-path or authorized-import
+  provenance.
+- Never put private, purchased or unlawfully obtained material into a scan just
+  to "see what the model says". The model has no special access rights.
+- Treat AI summaries as an index to your evidence. Read the underlying rows
+  before you publish, report or act.
+- Disable AI processing when a policy, client or jurisdiction prohibits sending
+  data to a local model, or when reproducibility requires the deterministic
+  scanner output only.
+- Prompt injection is a real risk in scraped snippets. InstaTrace fences and
+  sanitizes this text and discards model-supplied URLs, but no filter is perfect.
+  Report suspicious model behaviour instead of trusting it.
+
+
 ## Handling an accidental discovery
 
 If a scan surfaces sensitive material you did not intend to collect (for example,

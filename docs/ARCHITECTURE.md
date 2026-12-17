@@ -29,7 +29,14 @@ testable and the network layer is fully mockable.
               │              Normalisation & output           │
               │  extract.py (URLs, confidence)                │
               │  report.py + templates/report.html.j2         │
-              └───────────────────────────────────────────────┘
+              └───────────────────────┬───────────────────────┘
+                                      │ saved evidence (SQLite)
+                      ┌───────────────▼────────────────┐
+                      │  Optional local AI (ai/)       │
+                      │  OllamaClient → AIModel status │
+                      │  AIAnalyzer → validated JSON   │
+                      │  source-cited reports/notes    │
+                      └────────────────────────────────┘
 ```
 
 ## Layers
@@ -60,6 +67,25 @@ the existing `Database`, and delegates imports to
 `services.store_parsed_import` — the same helper the CLI uses. Consequently a
 web-started scan is indistinguishable from a CLI scan in SQLite, reports and
 history.
+
+### Optional local AI (`ai/`)
+
+The v3 AI layer is a **read-only analyst**, not a collector. `ai/client.py` is a
+small synchronous Ollama client (`/api/tags`, `/api/ps`, `/api/generate`) with a
+short connection timeout, bounded retries and no background tasks. Detection
+never loads a model. `ai/prompts.py` fences untrusted search titles/snippets in
+an `<evidence>` block, bounds their length and instructs the model not to follow
+instructions inside them. `ai/analyzer.py` builds evidence from the SQLite
+records, batches requests within configured context limits, validates every
+model response and writes the result through `Database.save_ai_analysis`.
+`ai/reporting.py` renders source-cited Markdown and JSON.
+
+The model is never allowed to supply provenance. Findings are keyed by local
+evidence IDs; `source_url` is copied from the stored URL, and the database skips
+findings without one. Verification is clamped by local URL/title/snippet rules;
+uncited notes and unsupported answers are dropped or marked. AI categories are
+stored separately from the v1 base category, so existing behaviour and reports
+remain compatible. See [AI_ENGINE.md](AI_ENGINE.md).
 
 ### Orchestrator (`scanner.py`, `context.py`, `workspace.py`)
 

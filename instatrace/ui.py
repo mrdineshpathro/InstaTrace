@@ -46,6 +46,7 @@ MENU_OPTIONS: tuple[tuple[str, str, str], ...] = (
     ("11", "reports", "View saved reports"),
     ("12", "exit", "Exit"),
     ("13", "web", "Launch the web dashboard"),
+    ("14", "ai", "Local AI analysis of a saved scan"),
 )
 
 
@@ -156,6 +157,7 @@ def render_menu(console: Console) -> None:
         "reports": "browse and open saved HTML/JSON/CSV reports",
         "exit": "leave InstaTrace",
         "web": "launch the local web dashboard on 127.0.0.1:8080",
+        "ai": "analyse saved evidence with local Ollama (no cloud)",
     }
     for key, action, label in MENU_OPTIONS:
         style = "bold red" if action == "exit" else ""

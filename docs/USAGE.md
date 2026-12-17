@@ -1,7 +1,11 @@
-# Usage cookbook
+# Usage cookbook (v3.0)
 
 Practical, copy-paste recipes. Replace `example` with the handle you are
 authorized to investigate.
+
+> **V3 AI is optional.** It analyses results already saved in SQLite through a
+> local Ollama model. No cloud request, no model download and no background
+> inference happens unless you ask for it. See [AI_ENGINE.md](AI_ENGINE.md).
 
 ## 1. First scan
 
@@ -57,7 +61,44 @@ instatrace extract -u example --file ~/Downloads/duckduckgo_results.html
 
 The dashboard is regenerated automatically.
 
-## 6. High-reliability scans with API keys
+## 6. Local AI analysis (offline, no new collection)
+
+```bash
+# One-time setup (outside InstaTrace)
+ollama serve
+ollama pull qwen2.5:3b        # ~2 GB quantized; fits 8 GB RAM / 4 GB VRAM
+
+# Detect the engine and models
+instatrace ai status
+
+# Analyse any previously saved scan by ID
+instatrace ai analyze 12 --model qwen2.5:3b
+
+# Ask a question about that scan's saved evidence
+instatrace ai ask 12 "Which posts are about OSINT, and which sources support that?"
+
+# Source-cited Markdown report
+instatrace ai report 12 --output report-ai.md
+
+# Public-content dork suggestions
+instatrace ai dorks example --scan-id 12
+
+# Free RAM/VRAM
+instatrace ai unload
+```
+
+`ai analyze` writes `ai_report.md`, `ai_findings.json` and (when notes exist)
+`research_notes.md` into the scan's result folder, and refreshes `report.html`.
+Every finding and note is tied to a saved source URL. AI categories are stored
+separately from the v1 category, so the original evidence remains intact.
+
+For an 8 GB RAM / GTX 1650 4 GB system, keep a 3B Q4 model, `context_limit =
+4096`, automatic GPU layers and `keep_alive = "2m"`. If CUDA reports OOM, set GPU
+layers to `0` (CPU) or lower it. The dashboard has the same controls under
+**AI models**, including a **Disable AI processing** toggle and an **Unload
+model** button.
+
+## 7. High-reliability scans with API keys
 
 ```bash
 export INSTATRACE_GOOGLE_API_KEY="..."
@@ -67,7 +108,7 @@ instatrace providers
 instatrace scan -u example -e google,brave --depth max
 ```
 
-## 7. Resume an interrupted scan
+## 8. Resume an interrupted scan
 
 ```bash
 instatrace scan -u example --resume
@@ -76,7 +117,7 @@ instatrace history -u example
 
 Completed queries are not repeated; already collected URLs stay in the report.
 
-## 8. Export data
+## 9. Export data
 
 ```bash
 instatrace export -u example -f csv
@@ -86,7 +127,7 @@ instatrace export -u example -f txt --scan-id 7
 
 `export` without `--output` writes a timestamped file in the results folder.
 
-## 9. Check whether public URLs still resolve
+## 10. Check whether public URLs still resolve
 
 ```bash
 instatrace validate -u example --check-links
@@ -96,7 +137,7 @@ Offline structural validation runs by default; `--check-links` performs
 rate-limited public requests and records `available`, `unavailable`, `restricted`
 or `login_wall`. No authentication is used.
 
-## 10. Low-and-slow configuration
+## 11. Low-and-slow configuration
 
 For fragile networks or shared IPs:
 
@@ -107,7 +148,7 @@ instatrace config --set general.max_retries=5
 instatrace scan -u example -e mojeek
 ```
 
-## 11. Termux workflow
+## 12. Termux workflow
 
 ```bash
 pkg install python git tzdata
@@ -120,7 +161,7 @@ cp results/example/report.html ~/storage/downloads/
 
 Open `report.html` from the device's file manager.
 
-## 12. Plugin example
+## 13. Plugin example
 
 ```bash
 instatrace scan -u example -m reddit_mentions
@@ -129,7 +170,7 @@ instatrace scan -u example -m reddit_mentions
 `modules/reddit_mentions.py` searches public Reddit pages. See
 [`../modules/README.md`](../modules/README.md) to write your own.
 
-## 13. Reading the folder
+## 14. Reading the folder
 
 | File | Use |
 | --- | --- |
@@ -144,7 +185,7 @@ instatrace scan -u example -m reddit_mentions
 | `scan.log` | audit trail of modules, queries and provider status |
 | `archive/` | earlier scans, timestamped |
 
-## 14. Reproducing the shipped sample
+## 15. Reproducing the shipped sample
 
 ```bash
 python3 scripts/make_sample_report.py
@@ -152,7 +193,7 @@ python3 scripts/make_sample_report.py
 
 Regenerates `examples/sample_report/` from fictional data only.
 
-## 15. Live web dashboard
+## 16. Live web dashboard
 
 ```bash
 instatrace web                 # http://127.0.0.1:8080

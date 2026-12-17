@@ -4,6 +4,84 @@ All notable changes to InstaTrace are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] — 2026-12-17
+
+[Full release notes](docs/releases/v3.0.0.md)
+
+The **AI Intelligence Engine**. An optional local Ollama analyst reviews results
+already saved by v1/v2. No cloud AI, no automatic model downloads, no background
+inference and no new collection surface. Every v1 and v2 command, menu action,
+report and database record is preserved.
+
+### Added
+
+- **Local AI engine** (`instatrace/ai/`): lightweight synchronous Ollama client,
+  model detection, `AIModel` metadata, model unload and bounded HTTP timeouts.
+- **Ollama availability detection** on dashboard load and through
+  `GET /api/ai/status`; detection uses `/api/tags` and `/api/ps` only and never
+  loads a model.
+- **Installed model detection** with size, quantization, family, parameter count,
+  loaded state, a 4 GB-VRAM friendliness flag and recommendations for
+  `qwen2.5:3b`, `llama3.2:3b`, `phi3.5`, `gemma2:2b` and quantized Mistral 7B.
+- **Dashboard AI engine view**: model picker, offline analysis, summary, findings,
+  false-positive and duplicate flags, research notes, natural-language questions,
+  dork suggestions and a Markdown report download.
+- **Dedicated AI model settings page**: enable/disable AI, base URL, default model,
+  timeout, keep-alive, context limit, output tokens, evidence budget, batch size,
+  GPU layers, CPU threads, temperature and retries.
+- **AI classification and review** of saved search results: category, verification,
+  false-positive flag, confidence, reason and duplicate link.
+- **Server-side verification clamping** so AI cannot upgrade a query-only
+  association to `confirmed`; duplicate claims require a local URL/shortcode/title
+  signal.
+- **Deterministic and AI-assisted duplicate detection** across normalized URLs,
+  shortcodes and exact titles, with model duplicate claims accepted only when a
+  local content signal exists.
+- **Scan summaries, research notes and source-based reports**: `ai_report.md`,
+  `ai_findings.json`, `research_notes.md`, an AI section in `report.html`, and
+  `GET /api/scans/{id}/ai/report`.
+- **Natural-language questions** against saved local results with validated
+  citations; answers without a cited source are marked unsupported.
+- **Public-content dork suggestions** validated to contain the target username
+  and reject login/private/credential-related queries.
+- **Offline analysis** of any previous scan from the dashboard or
+  `instatrace ai analyze`, plus `ai status/models/ask/dorks/report/unload` CLI
+  commands.
+- **SQLite schema v2** with `ai_analyses`, `ai_findings`, `ai_notes`, `ai_queries`
+  and `ai_dork_suggestions` tables. Existing databases migrate automatically;
+  base URL/category/verification records are not overwritten.
+- **Prompt-injection defence**: untrusted evidence is control-character stripped,
+  length-bounded and fenced; provenance comes from local records, never the model.
+- **CPU/GPU controls** (`num_gpu`, `num_thread`) and memory guidance for 8 GB RAM
+  / GTX 1650 4 GB, with a 2-minute default keep-alive and manual unload.
+- **Documentation**: `docs/AI_ENGINE.md`, AI sections in README, usage,
+  architecture, dashboard, troubleshooting and security docs.
+- **Tests**: 15 offline AI tests covering detection, model metadata, source
+  validation, local-only endpoint enforcement, false-positive/duplicate clamps,
+  partial-failure recovery, prompt fencing, memory budgets, questions, dork
+  validation, reports, configuration, API routes and the menu entry.
+
+### Changed
+
+- Version is **3.0.0**; SQLite schema version is **2**.
+- `report.py` includes an optional AI section and writes source-cited AI artifacts
+  when an analysis exists.
+- `/api/scans/{id}/results` attaches the latest AI verdict, and `/api/settings`
+  exposes and updates an `ai` section.
+- Download/bundle/export support now includes `.md`.
+
+### Preserved
+
+- All v1 CLI commands, exit codes and menu options 1–12; v2 menu option 13,
+  v3 option 14 and every dashboard route.
+- Search providers, dorks, modules, imports, plugins, URL normalization,
+  verification levels, reports, archive layout, authentication, CSP and
+  developer branding.
+- AI is optional and explicit: the default configuration does not load a model,
+  and disabling `ai.enabled` blocks all AI requests.
+
+[3.0.0]: https://github.com/mrdineshpathro/InstaTrace/releases/tag/v3.0.0
+
 ## [2.0.0] — 2026-12-17
 
 The **Web Dashboard Upgrade**. Every v1 CLI command, report format, database

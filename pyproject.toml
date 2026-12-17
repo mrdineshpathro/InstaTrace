@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "instatrace"
-version = "2.0.0"
-description = "InstaTrace OSINT — public Instagram information discovery for authorized research"
+version = "3.0.0"
+description = "InstaTrace OSINT — local-first public Instagram discovery with an optional local AI analyst"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -23,6 +23,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Topic :: Security",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
   "httpx>=0.27,<0.30",
