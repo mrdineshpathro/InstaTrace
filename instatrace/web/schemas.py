@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 
@@ -76,6 +78,32 @@ class AIDorkRequest(BaseModel):
     model: str | None = Field(default=None, max_length=160)
 
 
+class UpdateSettingsUpdate(BaseModel):
+    auto_check: bool | None = None
+    check_on_startup: bool | None = None
+    check_interval_hours: int | None = Field(default=None, ge=1, le=720)
+    notify: bool | None = None
+    auto_download: bool | None = None
+    auto_install: bool | None = None
+    channel: str | None = Field(default=None, pattern="^(stable|beta)$")
+    ask_before_install: bool | None = None
+    auto_backup: bool | None = None
+    auto_rollback: bool | None = None
+    repository: str | None = Field(default=None, max_length=200)
+    retain_backups: int | None = Field(default=None, ge=1, le=20)
+
+    def changes(self) -> dict[str, Any]:
+        return {key: value for key, value in self.model_dump().items() if value is not None}
+
+
+class UpdateActionRequest(BaseModel):
+    confirm: bool = False
+    force: bool = False
+    channel: str | None = Field(default=None, pattern="^(stable|beta)$")
+    backup_id: str | None = Field(default=None, max_length=200)
+    restore_data: bool = False
+
+
 class SettingsUpdate(BaseModel):
     general: GeneralUpdate | None = None
     search: SearchUpdate | None = None
@@ -100,4 +128,6 @@ __all__ = [
     "ImportRequest",
     "ScanRequest",
     "SettingsUpdate",
+    "UpdateActionRequest",
+    "UpdateSettingsUpdate",
 ]

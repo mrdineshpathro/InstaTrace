@@ -165,7 +165,7 @@ def test_bootstrap_version_system_and_catalogues(web) -> None:
 def test_auth_status_and_update_check(web, monkeypatch) -> None:
     client, _app, _manager = web
 
-    async def fake_check(force: bool = False) -> dict:
+    async def fake_check(force: bool = False, **_kwargs) -> dict:
         return {
             "current": __version__,
             "latest": "9.9.9",
@@ -496,7 +496,7 @@ def test_websocket_authentication(secure_web) -> None:
 def test_update_check_without_network(web, monkeypatch) -> None:
     client, _app, _manager = web
 
-    async def offline(*, force: bool = False) -> dict:
+    async def offline(*, force: bool = False, **_kwargs) -> dict:
         return {
             "current": __version__,
             "latest": __version__,

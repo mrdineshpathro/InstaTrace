@@ -57,7 +57,7 @@ jobs:
           with TestClient(create_app(recover_stale=False)) as client:
               assert client.get("/").status_code == 200
               assert client.get("/static/app.js").status_code == 200
-              assert client.get("/api/healthz").json()["version"] == "3.0.0"
+              assert client.get("/api/healthz").json()["version"] == "7.0.0"
           print("web dashboard smoke test passed")
           PY
 

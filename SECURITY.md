@@ -85,6 +85,19 @@ Out of scope:
   from SQLite, findings without a source are rejected, uncited notes are
   dropped and unsupported answers are marked. AI cannot upgrade verification
   beyond local URL/title/snippet limits.
+- **Signed, verified updates.** v7 accepts a release only when the detached
+  Ed25519 signature over `SHA256SUMS` and the archive SHA-256 verify against the
+  embedded publisher key. Unsigned, corrupt, oversized and path-traversing
+  packages are rejected before extraction. Release notes and repository
+  metadata are treated as untrusted text and never executed. No `sudo`, no
+  `shell=True` and no privilege escalation path exists in the updater.
+- **Updates cannot overwrite user data.** Activation uses a fixed allow-list of
+  code directories/files; `results/`, `database/`, `config/`, API keys, AI
+  settings and plugins are outside it. Installs are serialized with a lock,
+  journaled before each swap, backed up and automatically rolled back.
+- **Auto-install is opt-in.** Checks are safe and enabled by default; automatic
+  installation requires both `auto_install: true` and
+  `ask_before_install: false`, plus explicit confirmation in the UI.
 - **Plugins run with your privileges.** Only install plugin files you trust;
   this is documented in the README and in `modules/README.md`.
 
@@ -97,6 +110,13 @@ Out of scope:
   data.
 - Delete result folders containing personal data when the engagement ends.
 - Review `modules/` before running the CLI after pulling changes.
+- Keep the release signing key offline and out of the repository; never paste it
+  into CI logs, issues or chat. Rotate it only with a documented trust
+  transition, because installed clients pin the public key.
+- Keep update signing keys and `INSTATRACE_GITHUB_TOKEN` in environment/secret
+  storage, not in `config/update.json`.
+- Verify `logs/updater.log` after every update; it records hashes and key id but
+  never tokens or key material.
 - Keep the dashboard on `127.0.0.1` unless you need remote access. If you expose
   it, use `--host 0.0.0.0` so a token is enforced, place it behind a TLS reverse
   proxy, and never share the token in screenshots or logs.

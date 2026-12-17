@@ -13,6 +13,7 @@ from typing import Any
 import typer
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
@@ -83,7 +84,35 @@ def _version_callback(value: bool) -> None:
             f"[bold cyan]{APP_NAME}[/] [white]v{__version__}[/] · "
             f"by {DEVELOPER} · {GITHUB_URL}"
         )
+        try:
+            summary = _update_manager().summary()
+            if summary.get("update_available"):
+                console.print(
+                    f"[yellow]Update available:[/] v{summary.get('latest')} "
+                    f"(installed v{summary.get('current')}) · run [bold]instatrace update --check[/]"
+                )
+            elif summary.get("error"):
+                console.print(f"[dim]Update status: check failed ({summary['error'][:120]})[/]")
+            elif summary.get("checked_at"):
+                console.print(f"[dim]Update status: up to date (checked {summary['checked_at']})[/]")
+            else:
+                console.print("[dim]Update status: not checked · run instatrace update --check[/]")
+        except Exception:  # update metadata must never break --version
+            console.print("[dim]Update status: unavailable[/]")
         raise typer.Exit()
+
+
+def _update_manager(config: AppConfig | None = None):
+    """Lazy updater import keeps normal scans independent of cryptography load."""
+    from updater import UpdateManager
+
+    if config is None:
+        return UpdateManager()
+    return UpdateManager(
+        config.root,
+        database_path=config.database(),
+        config_path=config.config_path,
+    )
 
 
 def _fail(message: str, code: int = 1) -> None:
@@ -862,6 +891,212 @@ def ai_unload_command(
     ui.success(console, f"Unloaded {result.get('model')}")
 
 
+@app.command("update")
+def update_command(
+    check: bool = typer.Option(False, "--check", help="Check GitHub for a newer release."),
+    auto: bool = typer.Option(False, "--auto", help="Apply the saved automatic-update policy."),
+    status: bool = typer.Option(False, "--status", help="Show current version, settings, progress and backups."),
+    history: bool = typer.Option(False, "--history", help="Show update history."),
+    rollback: bool = typer.Option(False, "--rollback", help="Restore the previous installation from backup."),
+    channel: str | None = typer.Option(None, "--channel", help="Select the stable or beta channel."),
+    download: bool = typer.Option(False, "--download", help="Download and verify without installing."),
+    restore_data: bool = typer.Option(
+        False,
+        "--restore-data",
+        help="With --rollback, also restore the pre-update database/config backup.",
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompts."),
+    config_path: Path | None = typer.Option(None, "--config", help="Config file path."),
+    db_path: Path | None = typer.Option(None, "--db", help="SQLite database path."),
+) -> None:
+    """Check, verify, install or roll back an InstaTrace release."""
+    selected = [name for name, active in {
+        "check": check, "auto": auto, "status": status, "history": history,
+        "rollback": rollback, "download": download,
+    }.items() if active]
+    if len(selected) > 1:
+        _fail("Choose only one action: --check, --auto, --status, --history, --rollback or --download.", code=2)
+    if channel and channel.lower() not in {"stable", "beta"}:
+        _fail("--channel must be 'stable' or 'beta'.", code=2)
+    config = _resolve_config(config_path, db_path=db_path)
+    manager = _update_manager(config)
+    try:
+        pending = manager.recover_pending()
+        if pending.get("recovered"):
+            ui.warning(console, "Recovered an interrupted update and restored the previous version.")
+        if channel:
+            manager.update_settings({"channel": channel.lower()})
+            ui.info(console, f"Update channel set to {channel.lower()}")
+            if not selected:
+                return
+
+        if status:
+            _render_update_status(manager)
+            return
+
+        if history:
+            _render_update_history(manager)
+            return
+
+        if rollback:
+            backups = manager.rollback_manager.list()
+            if not backups:
+                _fail("No installation backup is available to roll back to.")
+            _render_backups(console, backups)
+            chosen = None
+            if len(backups) > 1 and not yes:
+                chosen = Prompt.ask(
+                    "[bold cyan]Backup ID[/] [dim](blank = newest)[/]",
+                    default="",
+                    console=console,
+                ).strip() or None
+            if not yes and not ui.confirm(
+                console,
+                "Restore the selected code backup? Results and the current database are preserved.",
+                default=False,
+            ):
+                ui.info(console, "Rollback cancelled.")
+                return
+            result = manager.rollback(chosen, actor="cli", restore_data=restore_data)
+            ui.success(console, f"Rolled back v{result['from_version']} → v{result['to_version']}")
+            ui.warning(console, "Restart InstaTrace (and the dashboard) to load the restored code.")
+            return
+
+        if auto:
+            result = manager.auto(actor="cli")
+            if not result.get("update_available"):
+                ui.success(console, f"No update available. Installed v{manager.current_version}.")
+                return
+            ui.success(console, f"Update v{result.get('latest')} is available.")
+            if result.get("downloaded"):
+                ui.success(console, "Verified update downloaded.")
+            if result.get("installed"):
+                ui.success(console, "Verified update installed. Restart the application.")
+            else:
+                ui.tip(console, "Automatic installation is disabled. Run `instatrace update` to install.")
+            return
+
+        result = manager.check(force=True, channel=channel)
+        _render_update_check(result)
+        if result.get("error") or not result.get("update_available"):
+            return
+        if not result.get("compatible"):
+            _fail(str(result.get("compatibility_error") or "The release is not compatible."), code=1)
+        if download:
+            downloaded = manager.download()
+            ui.success(console, f"Verified v{downloaded.release.version} downloaded to {downloaded.directory}")
+            ui.tip(console, "Run `instatrace update` to install the verified package.")
+            return
+        if not yes and not ui.confirm(
+            console,
+            f"Download, verify and install v{result.get('latest')}? A backup will be taken.",
+            default=False,
+        ):
+            ui.info(console, "Update cancelled.")
+            return
+        manager.download()
+        installed = manager.install(actor="cli", confirm=True)
+        ui.success(console, f"Installed v{installed.version} from a verified package.")
+        if installed.backup:
+            ui.info(console, f"Rollback backup: {installed.backup.path}")
+        ui.warning(console, "Restart InstaTrace and the dashboard to activate the new code.")
+    except typer.Exit:
+        raise
+    except Exception as exc:
+        _fail(f"Update failed: {exc}", code=1)
+
+
+def _render_update_check(result: dict[str, Any]) -> None:
+    if result.get("error"):
+        ui.warning(console, str(result["error"]))
+        return
+    state = "update available" if result.get("update_available") else "up to date"
+    ui.info(
+        console,
+        f"Installed v{result.get('current')} · latest v{result.get('latest')} "
+        f"({result.get('channel')} channel) · {state}",
+    )
+    if result.get("published_at"):
+        ui.info(console, f"Published: {result.get('published_at')}")
+    if result.get("download_size"):
+        ui.info(console, f"Package size: {int(result['download_size']):,} bytes")
+    if result.get("notes"):
+        console.print(Panel(escape(str(result["notes"])[:6000]), title="Release notes", border_style="cyan"))
+    if result.get("release_url"):
+        ui.tip(console, f"Release: {result['release_url']}")
+
+
+def _render_update_status(manager: Any) -> None:
+    data = manager.status()
+    summary = data["summary"]
+    settings = data["settings"]
+    labels = {
+        "current": "up to date",
+        "update_available": "update available",
+        "error": "check error",
+        "not_checked": "not checked",
+    }
+    latest = f"v{summary['latest']}" if summary.get("latest") else "not checked"
+    ui.info(
+        console,
+        f"Installed v{data.get('current')} · latest {latest} "
+        f"· {labels.get(str(summary.get('status')), summary.get('status'))} "
+        f"· channel {settings.get('channel')}",
+    )
+    if summary.get("checked_at"):
+        ui.info(console, f"Last check: {summary['checked_at']}")
+    if data.get("restart_required"):
+        ui.warning(console, "A restart is required to activate an installed update.")
+    table = Table(box=box.SIMPLE, show_header=True, header_style="bold cyan")
+    table.add_column("SETTING")
+    table.add_column("VALUE")
+    for key, value in settings.items():
+        table.add_row(str(key), str(value))
+    console.print(table)
+    _render_update_history(manager)
+    backups = data.get("backups") or []
+    if backups:
+        _render_backups(console, backups)
+
+
+def _render_update_history(manager: Any) -> None:
+    entries = manager.history.recent(limit=20)
+    if not entries:
+        ui.info(console, "No update history recorded yet.")
+        return
+    table = Table(box=box.SIMPLE, show_header=True, header_style="bold cyan")
+    table.add_column("TIME")
+    table.add_column("EVENT")
+    table.add_column("FROM")
+    table.add_column("TO")
+    table.add_column("STATUS")
+    for entry in entries:
+        table.add_row(
+            str(entry.get("timestamp") or ""),
+            str(entry.get("event") or ""),
+            str(entry.get("from_version") or ""),
+            str(entry.get("to_version") or ""),
+            str(entry.get("status") or ""),
+        )
+    console.print(table)
+
+
+def _render_backups(console_: Console, backups: list[dict[str, Any]]) -> None:
+    table = Table(box=box.SIMPLE, show_header=True, header_style="bold cyan")
+    table.add_column("BACKUP ID")
+    table.add_column("VERSION")
+    table.add_column("CREATED")
+    table.add_column("SIZE", justify="right")
+    for backup in backups[:10]:
+        table.add_row(
+            str(backup.get("backup_id") or ""),
+            str(backup.get("version") or ""),
+            str(backup.get("created_at") or ""),
+            f"{int(backup.get('bytes') or 0):,}",
+        )
+    console_.print(table)
+
+
 @app.command("web")
 def web_command(
     host: str | None = typer.Option(
@@ -1040,6 +1275,7 @@ def _interactive_menu(console_: Console) -> None:
         "reports": lambda c: _interactive_reports(c, config),
         "web": lambda c: _launch_web(c, config),
         "ai": lambda c: _interactive_ai(c, config),
+        "update": lambda c: _interactive_update(c, config),
     }
     mapping = {key: action for key, action, _label in ui.MENU_OPTIONS}
     while True:
@@ -1370,6 +1606,42 @@ def _interactive_ai(console_: Console, config: AppConfig) -> None:
                 ui.success(console_, f"Source-cited AI report: {files['ai_report.md']}")
             if files.get("report.html"):
                 ui.success(console_, f"HTML report refreshed: {files['report.html']}")
+
+
+def _interactive_update(console_: Console, config: AppConfig) -> None:
+    """Check, verify and install an update from the interactive menu."""
+    manager = _update_manager(config)
+    try:
+        pending = manager.recover_pending()
+        if pending.get("recovered"):
+            ui.warning(console_, "Recovered an interrupted update before continuing.")
+        _render_update_status(manager)
+        result = manager.check(force=True)
+        _render_update_check(result)
+        if result.get("restart_required") or manager.installer.restart_required():
+            ui.warning(console_, "Restart InstaTrace to activate the installed version.")
+        if not result.get("update_available"):
+            if not ui.confirm(console_, "Open rollback backups instead?", default=False):
+                return
+            backups = manager.rollback_manager.list()
+            if not backups:
+                ui.info(console_, "No backups are available.")
+                return
+            _render_backups(console_, backups)
+            if ui.confirm(console_, "Restore the newest code backup?", default=False):
+                rolled = manager.rollback(actor="menu")
+                ui.success(console_, f"Rolled back to v{rolled['to_version']}. Restart to apply.")
+            return
+        if not result.get("compatible"):
+            ui.error(console_, str(result.get("compatibility_error") or "This release is not compatible."))
+            return
+        if not ui.confirm(console_, f"Install v{result.get('latest')} now?", default=False):
+            return
+        manager.download()
+        installed = manager.install(actor="menu", confirm=True)
+        ui.success(console_, f"Installed v{installed.version}. Restart to activate it.")
+    except Exception as exc:
+        ui.error(console_, f"Update failed: {exc}")
 
 
 def _interactive_reports(console_: Console, config: AppConfig) -> None:

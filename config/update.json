@@ -1,0 +1,14 @@
+{
+  "ask_before_install": true,
+  "auto_backup": true,
+  "auto_check": true,
+  "auto_download": false,
+  "auto_install": false,
+  "auto_rollback": true,
+  "channel": "stable",
+  "check_interval_hours": 24,
+  "check_on_startup": true,
+  "notify": true,
+  "repository": "https://github.com/mrdineshpathro/InstaTrace",
+  "retain_backups": 5
+}

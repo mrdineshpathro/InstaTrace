@@ -168,6 +168,22 @@ the file stays fully offline.
 `ScanWorkspace` owns the per-username folder, atomic writes, archiving of older
 files and the scan logger. No other component writes files directly.
 
+### Self-update layer (`updater/`, `scripts/`)
+
+The updater is isolated from scanning. `GitHubChecker` reads release metadata
+(read-only, cached, rate-limit aware); `Downloader` streams only the selected
+assets; `verifier` enforces the Ed25519 signature, SHA-256 manifest and archive
+path rules; `Installer` writes a transaction journal, backs up code and data,
+installs dependencies, runs migrations and health checks, then atomically
+activates a fixed allow-list. `RollbackManager` and `recover_pending()` reverse
+partial or failed installs. `UpdateScheduler` performs startup/24-hour checks
+without any automatic installation unless the user opts in. Release-only scripts
+build deterministic archives, sign checksums and validate packages; they are not
+loaded by the runtime except through the CLI updater.
+
+User data (`results/`, `database/`, `config/`, `backups/`, `updates/`, `logs/`)
+is outside the activation allow-list. See [UPDATES.md](UPDATES.md).
+
 ## Data flow of one query
 
 ```

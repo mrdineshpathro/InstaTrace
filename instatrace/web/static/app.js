@@ -38,6 +38,8 @@ const state = {
   detail: null,
   settings: null,
   updateInfo: null,
+  updateCenter: null,
+  updatePoll: null,
   system: null,
   systemTimer: null,
   searchTimer: null,
@@ -57,6 +59,7 @@ const TITLES = {
   comments: ["Comment records", "Authorized comment history and clearly labelled indexed snippets."],
   ai: ["AI engine", "Local Ollama analysis, false-positive review, notes and natural-language questions."],
   "ai-settings": ["AI models", "Model selection, context limits, CPU/GPU execution and memory controls."],
+  updates: ["Update center", "Signed releases, verification progress, backups and rollback."],
   settings: ["Settings", "Rate limits, providers, API keys and access control."],
   about: ["Version & updates", "Build information, system resources and release checks."],
 };
@@ -188,6 +191,12 @@ function setView(name) {
   if (name === "ai-settings") {
     loadAIStatus();
     loadAISettings();
+  }
+  if (name === "updates") {
+    loadUpdates(false);
+    startUpdatePolling();
+  } else {
+    stopUpdatePolling();
   }
   if (name === "about") {
     loadVersion();
@@ -1102,6 +1111,7 @@ async function checkUpdates(force = true) {
   try {
     const data = await api(`/api/updates/check?force=${force ? "true" : "false"}`);
     state.updateInfo = data;
+    renderUpdateSummary(data);
     if (data.error) {
       result.classList.add("error");
       result.innerHTML = `<b>Update check unavailable.</b><br><span class="muted">${esc(data.error)}</span>`;
@@ -1515,6 +1525,251 @@ async function saveAISettings(event) {
   }
 }
 
+/* ---------------------------------------------------------------- updates */
+function fmtDate(value) {
+  if (!value) return "—";
+  const when = new Date(value);
+  return Number.isNaN(when.getTime()) ? String(value) : when.toLocaleString();
+}
+
+function renderUpdateSummary(summary) {
+  if (!summary) return;
+  summary = summary.summary || summary;
+  const dot = $("#nav-update-dot");
+  if (dot) dot.classList.toggle("hidden", !(summary.update_available && summary.notify));
+  const banner = $("#update-banner");
+  if (banner) {
+    const show = Boolean(summary.update_available && summary.notify && summary.compatible !== false);
+    banner.classList.toggle("hidden", !show || sessionStorage.getItem("instatrace-update-banner-dismissed") === "1");
+    if (show) $("#update-banner-text").textContent = `InstaTrace ${summary.latest} is available — review and install from Update center.`;
+  }
+  if ($("#update-current")) $("#update-current").textContent = `v${summary.current || "?"}`;
+  if ($("#update-channel")) $("#update-channel").textContent = summary.channel || "stable";
+  if (summary.update_available && summary.notify && !sessionStorage.getItem(`instatrace-update-${summary.latest}`)) {
+    toast(`InstaTrace ${summary.latest} is available — open Update center`, "info");
+    try { sessionStorage.setItem(`instatrace-update-${summary.latest}`, "1"); } catch { /* private mode */ }
+  }
+}
+
+function renderUpdateProgress(progress) {
+  progress = progress || {};
+  const wrapper = $("#update-progress");
+  if (!wrapper) return;
+  const running = Boolean(progress.running);
+  wrapper.classList.toggle("hidden", !running && !["failed", "completed", "rolled_back"].includes(progress.stage));
+  const pct = Math.max(0, Math.min(100, Number(progress.percent || 0)));
+  $("#update-progress-bar").style.width = `${pct}%`;
+  $("#update-progress-bar").classList.toggle("danger", progress.stage === "failed");
+  $("#update-progress-stage").textContent = progress.stage || "idle";
+  $("#update-progress-message").textContent = progress.error || progress.message || "—";
+  $("#update-progress-pct").textContent = `${pct.toFixed(0)}%`;
+  const total = Number(progress.total || 0);
+  const downloaded = Number(progress.downloaded || 0);
+  $("#update-progress-bytes").textContent = total ? `${fmtBytes(downloaded)} / ${fmtBytes(total)}` : downloaded ? fmtBytes(downloaded) : "";
+}
+
+function renderUpdateCenter(data) {
+  if (!data) return;
+  state.updateCenter = data;
+  const summary = data.summary || {};
+  const settings = data.settings || {};
+  const busy = Boolean(data.busy);
+  state.updateInfo = summary;
+  renderUpdateSummary(summary);
+  $("#update-state-pill").textContent = data.restart_required ? "RESTART" : busy ? "RUNNING" : summary.error ? "ERROR" : summary.update_available ? "UPDATE" : summary.cached ? "UP TO DATE" : "IDLE";
+  $("#update-state-pill").className = `pill ${data.restart_required || summary.update_available ? "pill-green" : summary.error ? "pill-red" : "pill-cyan"}`;
+  $("#update-current").textContent = `v${data.current || summary.current || "?"}`;
+  $("#update-latest").textContent = summary.latest ? `v${summary.latest}` : "—";
+  $("#update-channel").textContent = summary.channel || settings.channel || "stable";
+  $("#update-published").textContent = fmtDate(summary.published_at);
+  $("#update-size").textContent = summary.download_size ? fmtBytes(summary.download_size) : "—";
+  $("#update-checked").textContent = summary.checked_at ? fmtDate(summary.checked_at) : "never";
+  const link = $("#update-release-link");
+  const href = safeHref(summary.release_url);
+  link.href = href;
+  link.classList.toggle("hidden", href === "#");
+  const message = $("#update-status-message");
+  message.classList.remove("hidden", "available", "error");
+  if (summary.error) {
+    message.classList.add("error");
+    message.innerHTML = `<b>Update check unavailable.</b><br><span class="muted">${esc(summary.error)}</span>`;
+  } else if (summary.update_available && !summary.compatible) {
+    message.classList.add("error");
+    message.innerHTML = `<b>v${esc(summary.latest)} is not compatible with this installation.</b><br><span class="muted">${esc(summary.compatibility_error || "Missing release assets.")}</span>`;
+  } else if (data.restart_required) {
+    message.classList.add("available");
+    message.innerHTML = "<b>An update is installed and waiting for a restart.</b><br><span class=\"muted\">Restart to activate it. Your scans and settings are untouched.</span>";
+  } else if (summary.update_available) {
+    message.classList.add("available");
+    message.innerHTML = `<b>Version ${esc(summary.latest)} is available</b> (you run ${esc(summary.current)}). Download, verify and install it below.`;
+  } else {
+    message.classList.add("hidden");
+    message.innerHTML = "";
+  }
+  $("#update-notes").innerHTML = summary.notes ? `<h3 class="form-section">Release notes</h3><pre>${esc(summary.notes)}</pre>` : "";
+
+  $("#update-check").disabled = busy;
+  $("#update-download").disabled = busy || !summary.update_available;
+  $("#update-install").disabled = busy || !summary.update_available || summary.compatible === false;
+  $("#update-restart").disabled = !data.restart_required;
+  $("#update-rollback").disabled = busy || !(data.backups || []).length;
+  renderUpdateProgress(data.progress);
+  renderUpdateBackups(data.backups || []);
+  renderUpdateHistory(data.history || []);
+  renderUpdateSettings(settings);
+}
+
+function renderUpdateSettings(settings) {
+  if (!settings) return;
+  $("#upd-auto-check").checked = Boolean(settings.auto_check);
+  $("#upd-check-startup").checked = Boolean(settings.check_on_startup);
+  $("#upd-notify").checked = Boolean(settings.notify);
+  $("#upd-auto-download").checked = Boolean(settings.auto_download);
+  $("#upd-auto-install").checked = Boolean(settings.auto_install);
+  $("#upd-ask-install").checked = Boolean(settings.ask_before_install);
+  $("#upd-auto-backup").checked = Boolean(settings.auto_backup);
+  $("#upd-auto-rollback").checked = Boolean(settings.auto_rollback);
+  $("#upd-channel").value = settings.channel === "beta" ? "beta" : "stable";
+  $("#upd-interval").value = Number(settings.check_interval_hours || 24);
+  $("#upd-retain").value = Number(settings.retain_backups || 5);
+  $("#upd-repository").value = settings.repository || "";
+}
+
+function renderUpdateBackups(backups) {
+  const body = $("#update-backups");
+  if (!backups.length) {
+    body.innerHTML = '<tr><td colspan="4" class="table-muted">No backups yet.</td></tr>';
+    return;
+  }
+  body.innerHTML = backups.map((backup) => `<tr>
+    <td class="table-muted">${esc(fmtDate(backup.created_at))}</td>
+    <td>v${esc(backup.version)}</td>
+    <td>${backup.database || backup.config ? "code + data" : "code"}</td>
+    <td><button class="btn btn-ghost btn-sm" type="button" data-backup="${esc(backup.backup_id)}">Restore</button></td>
+  </tr>`).join("");
+}
+
+function renderUpdateHistory(history) {
+  const body = $("#update-history");
+  $("#update-history-count").textContent = history.length ? `${history.length} event${history.length === 1 ? "" : "s"}` : "";
+  if (!history.length) {
+    body.innerHTML = '<tr><td colspan="6" class="table-muted">No update activity recorded.</td></tr>';
+    return;
+  }
+  body.innerHTML = history.map((item) => `<tr>
+    <td class="table-muted">${esc(fmtDate(item.timestamp))}</td>
+    <td>${esc(item.event || "event")}</td>
+    <td>${esc(item.from_version || "—")}</td>
+    <td>${esc(item.to_version || "—")}</td>
+    <td><span class="pill ${item.status === "success" || item.status === "restored" ? "pill-green" : item.status === "failed" ? "pill-red" : ""}">${esc(item.status || "—")}</span></td>
+    <td class="table-muted">${esc(item.error || item.message || item.actor || "")}</td>
+  </tr>`).join("");
+}
+
+async function loadUpdates(force = false) {
+  try {
+    const data = await api(`/api/updates/center?force=${force ? "true" : "false"}`);
+    renderUpdateCenter(data);
+    if (force && data.summary && data.summary.update_available) toast(`InstaTrace ${data.summary.latest} is available`, "success");
+    else if (force && data.summary && !data.summary.error) toast("InstaTrace is up to date", "success");
+    return data;
+  } catch (error) {
+    const message = $("#update-status-message");
+    message.classList.remove("hidden", "available");
+    message.classList.add("error");
+    message.innerHTML = `<b>Update center unavailable.</b><br><span class="muted">${esc(error.message)}</span>`;
+    return null;
+  }
+}
+
+async function updateAction(action, payload = {}) {
+  const buttons = ["#update-check", "#update-download", "#update-install", "#update-restart", "#update-rollback"];
+  buttons.forEach((selector) => { $(selector).disabled = true; });
+  try {
+    const data = await api(`/api/updates/${action}`, { method: "POST", body: JSON.stringify(payload) });
+    if (data.center) renderUpdateCenter(data.center);
+    if (data.progress) renderUpdateProgress(data.progress);
+    if (action === "restart") {
+      toast("Restarting InstaTrace…", "info");
+      setTimeout(() => window.location.reload(), 4000);
+    } else if (["download", "install"].includes(action)) {
+      toast(action === "install" ? "Installing verified update…" : "Downloading and verifying release…", "info");
+      startUpdatePolling();
+    } else if (action === "rollback") {
+      toast(`Rollback prepared: v${data.result.to_version}. Restart to apply.`, "success");
+    } else if (action === "check") {
+      toast("Release check complete", "success");
+    }
+    return data;
+  } catch (error) {
+    toast(error.message, "error");
+    await loadUpdates(false);
+    return null;
+  } finally {
+    buttons.forEach((selector) => { $(selector).disabled = false; });
+    if (state.updateCenter) renderUpdateCenter(state.updateCenter);
+  }
+}
+
+async function saveUpdateSettings(event) {
+  event.preventDefault();
+  const button = $("#upd-save");
+  const payload = {
+    auto_check: $("#upd-auto-check").checked,
+    check_on_startup: $("#upd-check-startup").checked,
+    notify: $("#upd-notify").checked,
+    auto_download: $("#upd-auto-download").checked,
+    auto_install: $("#upd-auto-install").checked,
+    ask_before_install: $("#upd-ask-install").checked,
+    auto_backup: $("#upd-auto-backup").checked,
+    auto_rollback: $("#upd-auto-rollback").checked,
+    channel: $("#upd-channel").value,
+    check_interval_hours: Number($("#upd-interval").value || 24),
+    retain_backups: Number($("#upd-retain").value || 5),
+    repository: $("#upd-repository").value.trim(),
+  };
+  if (payload.auto_install && !payload.ask_before_install) {
+    const accepted = window.confirm("Auto-install will install every verified update without asking. Enable this only on a machine you can supervise. Continue?");
+    if (!accepted) return;
+  }
+  setBusy(button, true, "Saving…");
+  try {
+    const data = await api("/api/updates/settings", { method: "PUT", body: JSON.stringify(payload) });
+    state.updateCenter = data.status ? { ...(state.updateCenter || {}), ...data.status } : state.updateCenter;
+    renderUpdateCenter(state.updateCenter);
+    toast("Update settings saved", "success");
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+function startUpdatePolling() {
+  stopUpdatePolling();
+  state.updatePoll = setInterval(async () => {
+    if (!$("#view-updates").classList.contains("active")) { stopUpdatePolling(); return; }
+    try {
+      const data = await api("/api/updates/progress");
+      renderUpdateProgress(data.progress);
+      if (data.status) {
+        state.updateCenter = data.status;
+        renderUpdateCenter(data.status);
+        if (!data.progress.running && ["completed", "failed", "rolled_back"].includes(data.progress.stage)) {
+          toast(data.progress.stage === "failed" ? "Update failed — check the message" : "Update operation finished", data.progress.stage === "failed" ? "error" : "success");
+          stopUpdatePolling();
+          await loadUpdates(false);
+        }
+      }
+    } catch { /* transient during restart */ }
+  }, 1000);
+}
+
+function stopUpdatePolling() {
+  if (state.updatePoll) clearInterval(state.updatePoll);
+  state.updatePoll = null;
+}
+
 /* ------------------------------------------------------------------- boot */
 async function bootstrap() {
   try {
@@ -1551,6 +1806,7 @@ async function bootstrap() {
     loadSystem();
     loadVersion();
     loadAIStatus();
+    if (data.updates) renderUpdateSummary(data.updates);
   } catch (error) {
     showAlert(`Dashboard could not initialise: ${error.message}`, "error");
   }
@@ -1632,7 +1888,31 @@ function bindEvents() {
   });
   $("#history-refresh").addEventListener("click", refreshScans);
   $("#check-updates").addEventListener("click", () => checkUpdates(true));
-  $("#update-btn").addEventListener("click", () => { setView("about"); checkUpdates(true); });
+  $("#update-btn").addEventListener("click", () => setView("updates"));
+  $("#update-check").addEventListener("click", () => updateAction("check", {}));
+  $("#update-download").addEventListener("click", () => updateAction("download", {}));
+  $("#update-install").addEventListener("click", () => {
+    const latest = (state.updateInfo && state.updateInfo.latest) || "the available release";
+    if (window.confirm(`Install ${latest}? A verified backup is created first.`)) updateAction("install", { confirm: true });
+  });
+  $("#update-restart").addEventListener("click", () => {
+    if (window.confirm("Restart InstaTrace now to activate the installed update?")) updateAction("restart", { confirm: true });
+  });
+  $("#update-rollback").addEventListener("click", () => {
+    if (window.confirm("Restore the newest code backup? Scan results, the database and configuration are preserved.")) updateAction("rollback", { confirm: true });
+  });
+  $("#update-backups").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-backup]");
+    if (!button) return;
+    if (!window.confirm("Restore this code backup? Scan results, the database and configuration are preserved.")) return;
+    updateAction("rollback", { confirm: true, backup_id: button.dataset.backup });
+  });
+  $("#update-refresh-history").addEventListener("click", () => loadUpdates(false));
+  $("#update-settings-form").addEventListener("submit", saveUpdateSettings);
+  $("#update-banner-dismiss").addEventListener("click", () => {
+    $("#update-banner").classList.add("hidden");
+    try { sessionStorage.setItem("instatrace-update-banner-dismissed", "1"); } catch { /* private mode */ }
+  });
   $("#modal-close").addEventListener("click", closeModal);
   $("#modal").addEventListener("click", (event) => {
     if (event.target === $("#modal")) closeModal();

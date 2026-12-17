@@ -53,6 +53,10 @@
         <button class="nav-item" data-view="ai-settings" type="button">
           <span class="nav-icon">⚙</span><span>AI models</span>
         </button>
+        <button class="nav-item" data-view="updates" type="button">
+          <span class="nav-icon">&#8679;</span><span>Update center</span>
+          <span class="nav-dot hidden" id="nav-update-dot" title="Update available"></span>
+        </button>
         <button class="nav-item" data-view="settings" type="button">
           <span class="nav-icon">⚙</span><span>Settings</span>
         </button>
@@ -98,6 +102,11 @@
       </header>
 
       <div id="global-alert" class="alert hidden" role="status"></div>
+      <div id="update-banner" class="update-banner hidden" role="status">
+        <span id="update-banner-text">A newer signed release is available.</span>
+        <button class="btn btn-primary btn-sm" type="button" data-view="updates">Open update center</button>
+        <button class="icon-btn" type="button" id="update-banner-dismiss" aria-label="Dismiss update notification">✕</button>
+      </div>
 
       <!-- ============================================================ OVERVIEW -->
       <section class="view active" id="view-overview">
@@ -644,6 +653,91 @@ ollama serve</pre>
           </div>
           <p class="hint" id="settings-web"></p>
         </form>
+      </section>
+
+      <!-- ============================================================ UPDATES -->
+      <section class="view" id="view-updates">
+        <div class="update-hero card">
+          <div class="card-head">
+            <div>
+              <h2>Secure update center</h2>
+              <p class="muted">Signed GitHub releases, SHA-256 verification, automatic backups and rollback. Auto-install is off unless you turn it on.</p>
+            </div>
+            <span class="pill pill-cyan" id="update-state-pill">IDLE</span>
+          </div>
+          <div class="update-stats">
+            <div><span>Installed</span><b id="update-current">—</b></div>
+            <div><span>Latest</span><b id="update-latest">—</b></div>
+            <div><span>Channel</span><b id="update-channel">stable</b></div>
+            <div><span>Published</span><b id="update-published">—</b></div>
+            <div><span>Download</span><b id="update-size">—</b></div>
+            <div><span>Last check</span><b id="update-checked">never</b></div>
+          </div>
+          <div class="update-actions">
+            <button class="btn btn-primary btn-sm" id="update-check" type="button">Check for updates</button>
+            <button class="btn btn-ghost btn-sm" id="update-download" type="button">Download &amp; verify</button>
+            <button class="btn btn-ghost btn-sm" id="update-install" type="button">Install verified update</button>
+            <button class="btn btn-ghost btn-sm" id="update-restart" type="button">Restart</button>
+            <button class="btn btn-danger btn-sm" id="update-rollback" type="button">Rollback</button>
+            <a class="btn btn-ghost btn-sm" id="update-release-link" href="#" target="_blank" rel="noopener noreferrer">GitHub release</a>
+          </div>
+          <div class="update-progress hidden" id="update-progress">
+            <div class="progress"><div class="progress-bar" id="update-progress-bar"></div></div>
+            <div class="progress-meta">
+              <span id="update-progress-stage">idle</span>
+              <span id="update-progress-message">—</span>
+              <span id="update-progress-pct">0%</span>
+              <span id="update-progress-bytes"></span>
+            </div>
+          </div>
+          <div class="update-result hidden" id="update-status-message"></div>
+          <div class="update-notes" id="update-notes"></div>
+        </div>
+
+        <div class="update-grid">
+          <div class="card">
+            <div class="card-head"><h2>Update settings</h2><span class="pill">config/update.json</span></div>
+            <form id="update-settings-form">
+              <div class="form-grid">
+                <label class="check-line"><input type="checkbox" id="upd-auto-check"> Automatic checks</label>
+                <label class="check-line"><input type="checkbox" id="upd-check-startup"> Check at startup</label>
+                <label class="check-line"><input type="checkbox" id="upd-notify"> Notify when a release exists</label>
+                <label class="check-line"><input type="checkbox" id="upd-auto-download"> Auto-download verified packages</label>
+                <label class="check-line"><input type="checkbox" id="upd-auto-install"> Auto-install verified updates</label>
+                <label class="check-line"><input type="checkbox" id="upd-ask-install"> Ask before installing</label>
+                <label class="check-line"><input type="checkbox" id="upd-auto-backup"> Back up data before install</label>
+                <label class="check-line"><input type="checkbox" id="upd-auto-rollback"> Automatic rollback on failure</label>
+                <label>Channel
+                  <select id="upd-channel"><option value="stable">Stable</option><option value="beta">Beta (prereleases)</option></select>
+                </label>
+                <label>Check interval (hours)<input type="number" id="upd-interval" min="1" max="720" step="1"></label>
+                <label>Backups to retain<input type="number" id="upd-retain" min="1" max="20" step="1"></label>
+                <label>Release repository<input type="text" id="upd-repository" placeholder="owner/repo" maxlength="200"></label>
+              </div>
+              <p class="hint">Saving this form never installs anything. Auto-install only applies to releases that pass signature and checksum verification.</p>
+              <div class="form-actions"><button class="btn btn-primary" id="upd-save" type="submit">Save update settings</button></div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Backups</h2><button class="btn btn-ghost btn-sm" id="update-refresh-history" type="button">Refresh</button></div>
+            <div class="table-wrap compact">
+              <table class="history-table">
+                <thead><tr><th>Created</th><th>Version</th><th>Kind</th><th>Restore</th></tr></thead>
+                <tbody id="update-backups"><tr><td colspan="4" class="table-muted">No backups yet.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Update history</h2><span class="muted" id="update-history-count"></span></div>
+          <div class="table-wrap">
+            <table class="history-table">
+              <thead><tr><th>When</th><th>Action</th><th>From</th><th>To</th><th>Status</th><th>Detail</th></tr></thead>
+              <tbody id="update-history"><tr><td colspan="6" class="table-muted">No update activity recorded.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- =============================================================== ABOUT -->
