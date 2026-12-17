@@ -4,6 +4,54 @@ All notable changes to InstaTrace are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.0.0] — 2026-12-17
+
+[Full release notes](docs/releases/v8.0.0.md)
+
+The **Instagram URL Discovery Tool** release. InstaTrace is now a lightweight,
+TXT-only CLI focused on public URL discovery.
+
+### Added
+
+- Exact 13-item terminal menu from `[01]` through `[12]` plus `[00] Exit`.
+- Strict Instagram URL parser for profiles, posts and Reels, with host allow-list,
+  shortcode validation, tracking-parameter removal and canonical output.
+- Eight TXT files per account, URL-only, one per line; confirmed links are merged
+  uniquely into `all_instagram_links.txt`, unverified matches stay separate.
+- Immediate crash-safe saving, per-category deduplication, a unique `all_instagram_links.txt` union and a `[10]` cleanup action.
+- Key-free public search providers: DuckDuckGo HTML/Lite, Bing and Mojeek.
+- Configurable depth, timeout, retries, per-provider rate limits, concurrency,
+  provider selection and TLS/proxy settings in `config/config.json`.
+- Authorized export import for liked and commented post links (JSON/HTML/ZIP),
+  with traversal and size protections.
+- Explicit terminal messages when public results or authorized-export results are
+  unavailable; no fabricated links.
+- Preserve-and-categorize migration for existing v7 `all_instagram_links.txt` files.
+
+### Changed
+
+- Version bumped to 8.0.0; startup banner now identifies the tool as
+  “Instagram URL Discovery Tool” with the developer, GitHub, Instagram and
+  support links.
+- Install scripts rewritten for Kali/Debian and Termux, with no database setup.
+- Updater health check and staged validation no longer depend on a database;
+  installation preserves `results/` and `config/`.
+- Release manifest no longer carries a database schema version.
+
+### Removed
+
+- Web dashboard, FastAPI/uvicorn/websockets stack and dashboard authentication.
+- Local AI/Ollama analyzer, prompts, AI database tables and AI reports.
+- SQLite database requirement, migrations and database backup coupling.
+- HTML/JSON/CSV report generation, media downloading and plugin system.
+- Rich/Typer/Jinja dependencies and third-party API-key search providers.
+
+### Fixed
+
+- Existing saved links are preserved when upgrading from v7; valid legacy
+  `all_instagram_links.txt` entries are categorized into the new files.
+- Release signing no longer blocks on a database migration step.
+
 ## [7.0.0] — 2026-12-17
 
 [Full release notes](docs/releases/v7.0.0.md)

@@ -1,217 +1,111 @@
-# Usage cookbook (v3.0)
+# Usage
 
-Practical, copy-paste recipes. Replace `example` with the handle you are
-authorized to investigate.
+InstaTrace asks for one Instagram username, creates a TXT-only result folder and presents a fixed terminal menu. It never logs in to Instagram.
 
-> **V3 AI is optional.** It analyses results already saved in SQLite through a
-> local Ollama model. No cloud request, no model download and no background
-> inference happens unless you ask for it. See [AI_ENGINE.md](AI_ENGINE.md).
-
-## 1. First scan
+## Start
 
 ```bash
-instatrace scan --username example
+instatrace
+# or
+python3 main.py
 ```
 
-Defaults: providers from `config/config.toml` (`duckduckgo`, `bing`, `mojeek`),
-`standard` depth (20 results/query), HTML report, output in `results/example/`.
-
-## 2. Audit your own footprint
+You can also skip the username prompt:
 
 ```bash
-# Public surface
-instatrace scan -u your_handle -m all --depth deep
-
-# Your complete likes/comments history (owner-only)
-instatrace import --file ~/Downloads/instagram-your_handle-2026-01-01.zip -u your_handle
-
-# Open the dashboard
-instatrace report -u your_handle --open
+instatrace --username example_user
 ```
 
-## 3. Targeted modules
+Validate a handle before running:
+
+- 1–30 characters
+- letters, digits, periods and underscores
+- no leading/trailing period and no `..`
+- `@handle` and `https://www.instagram.com/handle/` are accepted
+
+## Menu
+
+```text
+[01] Discover Instagram Profile Links
+[02] Discover Instagram Post Links
+[03] Discover Instagram Reel Links
+[04] Discover Public Mention Links
+[05] Discover Indexed Comment Links
+[06] Import Authorized Liked Post Links
+[07] Import Authorized Commented Post Links
+[08] Run All Supported Modules
+[09] View Saved Links
+[10] Remove Duplicate Links
+[11] Check for Updates
+[12] Update InstaTrace
+[00] Exit
+```
+
+- `[01]`–`[05]` use public search-engine dorks. They do not visit Instagram.
+- `[06]`/`[07]` read an export you own or are authorized to use.
+- `[08]` runs the five public modules in order and reports each one.
+- `[09]` prints the files and their URLs from disk.
+- `[10]` strips tracking parameters, drops non-Instagram lines and removes duplicate lines within each file. The same URL may intentionally appear in more than one category.
+- `[11]`/`[12]` use the signed updater.
+
+## Non-interactive mode
 
 ```bash
-instatrace scan -u example -m profile        # just the profile snapshot
-instatrace scan -u example -m posts,reels    # content URLs only
-instatrace scan -u example -m mentions       # tags and credits
+instatrace --username example_user --module profile --depth quick
+instatrace --username example_user --module all --no-update-check
+instatrace --username example_user --module comments --providers duckduckgo,bing
 ```
 
-## 4. Only generate dorks (no scanning)
+`--module` exits after one run instead of opening the menu. Add `--no-update-check` in scripts and CI.
 
-```bash
-instatrace dorks -u example
-instatrace dorks -u example -m posts,reels -e duckduckgo,bing
-```
+## Result files
 
-Result: `results/example/dorks.txt` with queries and ready-to-open URLs.
-
-## 5. Manual, browser-driven research
-
-```bash
-instatrace scan -u example --engine manual -m dorks
-```
-
-Open the printed URLs, then feed discoveries back into InstaTrace:
-
-```bash
-instatrace extract -u example --text "https://www.instagram.com/p/ABC123/ https://www.instagram.com/reel/XYZ999/"
-instatrace extract -u example --file ~/Downloads/duckduckgo_results.html
-```
-
-The dashboard is regenerated automatically.
-
-## 6. Local AI analysis (offline, no new collection)
-
-```bash
-# One-time setup (outside InstaTrace)
-ollama serve
-ollama pull qwen2.5:3b        # ~2 GB quantized; fits 8 GB RAM / 4 GB VRAM
-
-# Detect the engine and models
-instatrace ai status
-
-# Analyse any previously saved scan by ID
-instatrace ai analyze 12 --model qwen2.5:3b
-
-# Ask a question about that scan's saved evidence
-instatrace ai ask 12 "Which posts are about OSINT, and which sources support that?"
-
-# Source-cited Markdown report
-instatrace ai report 12 --output report-ai.md
-
-# Public-content dork suggestions
-instatrace ai dorks example --scan-id 12
-
-# Free RAM/VRAM
-instatrace ai unload
-```
-
-`ai analyze` writes `ai_report.md`, `ai_findings.json` and (when notes exist)
-`research_notes.md` into the scan's result folder, and refreshes `report.html`.
-Every finding and note is tied to a saved source URL. AI categories are stored
-separately from the v1 category, so the original evidence remains intact.
-
-For an 8 GB RAM / GTX 1650 4 GB system, keep a 3B Q4 model, `context_limit =
-4096`, automatic GPU layers and `keep_alive = "2m"`. If CUDA reports OOM, set GPU
-layers to `0` (CPU) or lower it. The dashboard has the same controls under
-**AI models**, including a **Disable AI processing** toggle and an **Unload
-model** button.
-
-## 7. High-reliability scans with API keys
-
-```bash
-export INSTATRACE_GOOGLE_API_KEY="..."
-export INSTATRACE_GOOGLE_CX="..."
-export INSTATRACE_BRAVE_API_KEY="..."
-instatrace providers
-instatrace scan -u example -e google,brave --depth max
-```
-
-## 8. Resume an interrupted scan
-
-```bash
-instatrace scan -u example --resume
-instatrace history -u example
-```
-
-Completed queries are not repeated; already collected URLs stay in the report.
-
-## 9. Export data
-
-```bash
-instatrace export -u example -f csv
-instatrace export -u example -f json -O /secure/example.json
-instatrace export -u example -f txt --scan-id 7
-```
-
-`export` without `--output` writes a timestamped file in the results folder.
-
-## 10. Check whether public URLs still resolve
-
-```bash
-instatrace validate -u example --check-links
-```
-
-Offline structural validation runs by default; `--check-links` performs
-rate-limited public requests and records `available`, `unavailable`, `restricted`
-or `login_wall`. No authentication is used.
-
-## 11. Low-and-slow configuration
-
-For fragile networks or shared IPs:
-
-```bash
-instatrace config --set general.rate_limit=0.5
-instatrace config --set general.concurrency=1
-instatrace config --set general.max_retries=5
-instatrace scan -u example -e mojeek
-```
-
-## 12. Termux workflow
-
-```bash
-pkg install python git tzdata
-git clone https://github.com/mrdineshpathro/InstaTrace.git
-cd InstaTrace && bash install-termux.sh
-instatrace scan -u example -m profile
-termux-setup-storage
-cp results/example/report.html ~/storage/downloads/
-```
-
-Open `report.html` from the device's file manager.
-
-## 13. Plugin example
-
-```bash
-instatrace scan -u example -m reddit_mentions
-```
-
-`modules/reddit_mentions.py` searches public Reddit pages. See
-[`../modules/README.md`](../modules/README.md) to write your own.
-
-## 14. Reading the folder
-
-| File | Use |
+| File | Contents |
 | --- | --- |
-| `report.html` | human-readable dashboard (open in a browser) |
-| `profile.json` | scan + profile + counters for automation |
-| `all_links.txt` | every unique URL, deduplicated |
-| `post_links.txt`, `reel_links.txt` | content URLs to review |
-| `liked_post_links.txt`, `commented_post_links.txt` | your authorized history |
-| `public_comments.json` | comment records (authorized) + indexed snippets |
-| `scan_results.csv` | full table for spreadsheets/SIEM |
-| `dorks.txt` | reproducible queries and engine URLs |
-| `scan.log` | audit trail of modules, queries and provider status |
-| `archive/` | earlier scans, timestamped |
+| `profile_links.txt` | Target profile URL(s) |
+| `post_links.txt` | Posts owned by the target |
+| `reel_links.txt` | Reels owned by the target |
+| `mention_links.txt` | Publicly indexed posts/Reels mentioning the target |
+| `liked_post_links.txt` | Authorized export: liked posts/Reels |
+| `commented_post_links.txt` | Authorized export: posts/Reels commented on |
+| `unverified_links.txt` | Ambiguous matches kept separate |
+| `all_instagram_links.txt` | Unique union of all confirmed files |
 
-## 15. Reproducing the shipped sample
+Every file contains only canonical URLs, one per line. There is no header, timestamp, note, comment text, bio or media. On upgrade, valid v7 `all_links.txt` and `public_mentions.txt` entries are preserved and categorized.
 
-```bash
-python3 scripts/make_sample_report.py
-```
+## Authorized exports
 
-Regenerates `examples/sample_report/` from fictional data only.
+Open the export path prompt with `[06]` or `[07]`, then provide:
 
-## 16. Live web dashboard
+- a downloaded Instagram ZIP export;
+- an extracted export directory;
+- or one `.json`, `.html`, `.htm`, `.txt` or `.js` file from the export.
 
-```bash
-instatrace web                 # http://127.0.0.1:8080
-instatrace web --open
-instatrace web --port 9000
-```
+Only `https://www.instagram.com/p/<code>/` and `/reel/<code>/` URLs are extracted. Profile URLs, comments, timestamps and media references are ignored. ZIP entries with absolute paths, `..` traversal or oversized content are skipped or rejected.
 
-Use the Overview placeholder fields to start a scan. The active scan panel shows
-the current module, query count, discovered URLs, elapsed time and a live event
-log. **Pause** stops at the next checkpoint, **Resume** continues, and **Cancel**
-keeps partial evidence and writes a cancelled report. The Results view supports
-free-text search, category/verification/origin/module/status filters, sorting
-and pagination; open **Files** for individual artifacts or **Download ZIP** for a
-complete bundle. **Settings** edits the same `config/config.toml` as the CLI, and
-**Version & updates** shows build/database details, system metrics and a manual
-GitHub release check.
+The terminal confirms authorization before reading the path. Do not import someone else's export.
 
-If you bind to a non-loopback address, InstaTrace generates and prints an access
-token. Paste it into the login page or send it as
-`Authorization: Bearer <token>`. See
-[`WEB_DASHBOARD.md`](WEB_DASHBOARD.md) for the API and security details.
+## Depth and providers
+
+| Depth | Queries per module |
+| --- | --- |
+| `quick` | 1 |
+| `standard` | 2 |
+| `deep` | 3 |
+
+Permitted key-free providers: `duckduckgo`, `bing`, `mojeek`. Requests are rate limited per provider (default one per second) and capped by `max_hits`.
+
+Provider responses are untrusted. A block, CAPTCHA, timeout or HTTP error is reported and that provider is not retried aggressively.
+
+## Configuration
+
+`config/config.json` is optional and is created once by the installer or first run. Environment variables override it; command-line flags override both. See the table in [`README.md`](../README.md#configuration).
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Completed, including a completed run with no public results |
+| `1` | Update failed |
+| `2` | Invalid username or configuration; missing username in a non-interactive shell |
+| `130` | Interrupted with Ctrl+C |

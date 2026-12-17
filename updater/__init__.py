@@ -2,7 +2,7 @@
 
 The updater never executes release notes, never runs a remote shell command,
 never elevates privileges and refuses unsigned packages. All user data paths
-(``results``, ``database``, ``config``) are outside the activation allow-list.
+(``results`` and ``config``) are outside the activation allow-list.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """Fixed, non-negotiable activation allow-list.
 
 Remote release metadata can never add paths to this list. User data directories
-(``results``, ``database``, ``config``), VCS data and local environments are
-never overwritten by an update.
+(``results`` and ``config``), VCS data and local environments are never
+overwritten by an update.
 """
 
 from __future__ import annotations
@@ -10,11 +10,9 @@ from __future__ import annotations
 CODE_DIRECTORIES = (
     "instatrace",
     "updater",
-    "modules",
     "scripts",
     "docs",
     ".github",
-    "examples",
 )
 
 CODE_FILES = (
@@ -31,11 +29,11 @@ CODE_FILES = (
     "LICENSE",
     "install.sh",
     "install-termux.sh",
-    "config/config.example.toml",
+    "config/config.example.json",
 )
 
-#: Directories that are merged rather than replaced so user plugins survive.
-MERGE_DIRECTORIES = ("modules",)
+#: No directories are merged in v8; releases replace only the fixed code list.
+MERGE_DIRECTORIES: tuple[str, ...] = ()
 
 #: Never traversed when backing up the code tree.
 EXCLUDED_NAMES = {
@@ -60,7 +58,7 @@ EXCLUDED_NAMES = {
 }
 
 #: Absolute user-data paths are intentionally absent from every update operation.
-PRESERVED_DIRECTORIES = ("results", "database", "backups", "updates", "logs", "config")
+PRESERVED_DIRECTORIES = ("results", "backups", "updates", "logs", "config")
 
 
 def activation_paths() -> tuple[str, ...]:

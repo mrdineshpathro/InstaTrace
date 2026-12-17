@@ -206,8 +206,6 @@ def _validate_manifest(
     selected = manifest_assets[package_path.name]
     if str(selected.get("sha256") or "").lower() != checksums[package_path.name]:
         raise ReleaseError("The package checksum is inconsistent.")
-    if _as_int(manifest.get("schema_version")) < 1:
-        raise ReleaseError("The release manifest is missing its database schema version.")
 
 
 def verify_download(

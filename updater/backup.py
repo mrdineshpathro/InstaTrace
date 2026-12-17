@@ -1,4 +1,4 @@
-"""Versioned installation, database and configuration backups."""
+"""Versioned installation and configuration backups."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ class BackupManager:
         update_config_path: Path | None = None,
         reason: str = "pre-update",
     ) -> BackupInfo:
-        """Snapshot code plus consistent copies of the database and config."""
+        """Snapshot code plus consistent copies of the configuration."""
         self.paths.ensure()
         backup_id = f"{_timestamp()}-v{version}"
         base = self.paths.backups / backup_id
@@ -227,7 +227,7 @@ class BackupManager:
         raise BackupError(f"Backup {backup_id} was not found.")
 
     def restore(self, backup: BackupInfo, *, restore_data: bool = False) -> None:
-        """Restore code; database/config only when rollback requires it."""
+        """Restore code; config only when rollback requires it."""
         metadata = read_json(backup.path / "metadata.json", default=None)
         if not isinstance(metadata, dict):
             raise BackupError("The selected backup metadata is unreadable.")

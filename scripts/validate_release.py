@@ -61,7 +61,8 @@ def main(argv: list[str] | None = None) -> int:
     verified = verify_download(delivery, release)
     with tempfile.TemporaryDirectory(prefix="instatrace-release-check-") as directory:
         staged = extract_archive(package, Path(directory) / "extract", expected_version=str(version))
-        assert (staged / "instatrace" / "ai" / "analyzer.py").is_file()
+        assert (staged / "instatrace" / "cli.py").is_file()
+        assert (staged / "instatrace" / "links.py").is_file()
         assert (staged / "updater" / "installer.py").is_file()
         assert (staged / "VERSION").read_text(encoding="utf-8").strip() == str(version)
     print(f"Validated v{version}: signature {verified.key_id}, sha256 {verified.package_sha256}")

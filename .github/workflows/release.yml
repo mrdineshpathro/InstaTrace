@@ -43,8 +43,10 @@ jobs:
         run: ruff check .
       - name: Test
         run: pytest -q
-      - name: JavaScript syntax
-        run: node --check instatrace/web/static/app.js
+      - name: CLI smoke test
+        run: |
+          instatrace --version
+          instatrace --help
 
   build:
     name: Build signed release assets

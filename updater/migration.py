@@ -1,121 +1,63 @@
-"""Versioned, staged database migration runner.
+"""Staged-release validation.
 
-The new code performs the migration before activation. The previous process is
-not used, so new schema steps are sourced from the signed package itself. A
-database backup is always taken by the installer first, and any failure triggers
-the configured rollback path.
+InstaTrace v8 has no database. The updater still performs a staged validation
+step before activation so a broken release is rejected while the old version is
+untouched. The function names are kept for compatibility with the v7 transaction
+journal and with third-party integrations.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import sqlite3
-import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 from .errors import MigrationError
 
-MIGRATION_TIMEOUT = 300
-_SCRIPT = r"""
-import json
-import sys
-from pathlib import Path
-
-from instatrace.database import Database, SCHEMA_VERSION
-
-path = Path(sys.argv[1])
-db = Database(path).connect()
-try:
-    version = db.schema_version()
-    tables = sorted(
-        row[0]
-        for row in db.query("SELECT name FROM sqlite_master WHERE type='table'")
-    )
-finally:
-    db.close()
-print(json.dumps({"schema_version": version, "expected": SCHEMA_VERSION, "tables": tables}))
-"""
+MIGRATION_TIMEOUT = 120
 
 
-def schema_version(database_path: Path | str) -> int:
-    path = Path(database_path)
-    if not path.exists():
-        return 0
-    try:
-        with sqlite3.connect(str(path), timeout=30.0) as connection:
-            row = connection.execute("SELECT value FROM schema_meta WHERE key='version'").fetchone()
-    except sqlite3.Error:
-        return 0
-    try:
-        return int(row[0]) if row else 0
-    except (TypeError, ValueError):
-        return 0
+def schema_version(database_path: Path | str | None = None) -> int:
+    """Retained compatibility shim; InstaTrace v8 has no SQLite schema."""
+    return 0
 
 
 def run_in_staged_code(
     staged_root: Path | str,
-    database_path: Path | str,
+    database_path: Path | str | None = None,
     *,
     python: str | None = None,
     timeout: int = MIGRATION_TIMEOUT,
     env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Run idempotent schema initialization with the staged release code."""
+    """Validate the staged tree before activation. No database is read or written."""
+    del python, timeout, env, database_path  # accepted for v7 API compatibility
     root = Path(staged_root).resolve()
-    database = Path(database_path).resolve()
-    if not (root / "instatrace" / "database.py").is_file():
-        raise MigrationError("The staged release has no database module.")
-    if not (root / "updater" / "migration.py").is_file():
-        raise MigrationError("The staged release has no migration module.")
-    environment = dict(os.environ)
-    environment.update(env or {})
-    environment["PYTHONPATH"] = str(root) + (os.pathsep + environment["PYTHONPATH"] if environment.get("PYTHONPATH") else "")
-    environment["PYTHONDONTWRITEBYTECODE"] = "1"
-    try:
-        result = subprocess.run(
-            [python or sys.executable, "-c", _SCRIPT, str(database)],
-            cwd=str(root),
-            env=environment,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise MigrationError(f"Database migration could not run: {exc}") from exc
-    if result.returncode != 0:
-        detail = (result.stderr or result.stdout or "").strip()[-1500:]
-        raise MigrationError(f"Database migration failed (exit {result.returncode}): {detail}")
-    try:
-        payload = json.loads(result.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError) as exc:
-        raise MigrationError("Database migration returned no valid status.") from exc
-    if int(payload.get("schema_version") or 0) != int(payload.get("expected") or -1):
-        raise MigrationError(
-            f"Database schema is {payload.get('schema_version')} but the release expects {payload.get('expected')}."
-        )
-    return payload
+    required = (
+        root / "VERSION",
+        root / "instatrace" / "__init__.py",
+        root / "instatrace" / "cli.py",
+        root / "updater" / "__init__.py",
+    )
+    missing = [str(path.relative_to(root)) for path in required if not path.is_file()]
+    if missing:
+        raise MigrationError("Staged release is incomplete: " + ", ".join(missing))
+    return {"schema_version": 0, "expected": 0, "tables": [], "database": "not used"}
 
 
-def validate_database(database_path: Path | str, expected_version: int) -> dict[str, Any]:
-    actual = schema_version(database_path)
-    if actual != expected_version:
-        raise MigrationError(f"Database schema is {actual}, expected {expected_version}.")
-    return {"schema_version": actual, "expected": expected_version, "tables": []}
+def validate_database(database_path: Path | str | None = None, expected_version: int = 0) -> dict[str, Any]:
+    del database_path, expected_version
+    return {"schema_version": 0, "expected": 0, "tables": []}
 
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Run staged InstaTrace database migrations.")
+    parser = argparse.ArgumentParser(description="Validate a staged InstaTrace release.")
     parser.add_argument("--root", required=True)
-    parser.add_argument("--db", required=True)
     args = parser.parse_args(argv)
     try:
-        payload = run_in_staged_code(args.root, args.db)
+        payload = run_in_staged_code(args.root)
     except MigrationError as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
