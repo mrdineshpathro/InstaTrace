@@ -1,6 +1,7 @@
- ___ _   _ ____ _____  _  _____ ____      _    ____ _____ 
-|_ _| \ | / ___|_   _|/ \|_   _|  _ \    / \  / ___| ____|
- | ||  \| \___ \ | | / _ \ | | | |_) |  / _ \| |   |  _|  
- | || |\  |___) || |/ ___ \| | |  _ <  / ___ \ |___| |___ 
-|___|_| \_|____/ |_/_/   \_\_| |_| \_\/_/   \_\____|_____|
-                                                          
+INSTATRACE
+Instagram URL Discovery Tool
+Developer: Dinesh Pathro
+
+GitHub    : https://github.com/mrdineshpathro
+Instagram : https://www.instagram.com/mr_dineshpatro
+Support   : https://buymeacoffee.com/mrdineshpathro

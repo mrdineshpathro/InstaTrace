@@ -95,8 +95,8 @@ class UpdateManager:
         self.logger = _logger(self.paths)
         self.settings = (settings or UpdateSettings.load(self.paths.update_config)).normalised()
         self.transport = transport
-        self.database_path = Path(database_path) if database_path else self.paths.root / "database" / "instatrace.db"
-        self.config_path = Path(config_path) if config_path else self.paths.root / "config" / "config.toml"
+        self.database_path = Path(database_path) if database_path else None
+        self.config_path = Path(config_path) if config_path else self.paths.root / "config" / "config.json"
         self.progress = Progress()
         self._progress_lock = threading.RLock()
         self._busy = threading.Lock()
@@ -413,7 +413,7 @@ class UpdateManager:
         }
 
     def center(self, *, force: bool = False) -> dict[str, Any]:
-        """Read-only dashboard snapshot; does not contact GitHub unless forced."""
+        """Read-only status snapshot; does not contact GitHub unless forced."""
         if force:
             self.check(force=True)
         return self.status()

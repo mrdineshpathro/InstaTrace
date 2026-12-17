@@ -39,14 +39,11 @@ INCLUDE = (
     "main.py",
     "install.sh",
     "install-termux.sh",
-    "config/config.example.toml",
-    "config/update.json",
+    "config/config.example.json",
     "instatrace",
     "updater",
-    "modules",
     "scripts",
     "docs",
-    "examples",
     ".github",
 )
 EXCLUDE_PARTS = {
@@ -66,7 +63,7 @@ EXCLUDE_PARTS = {
     "results",
     "database",
     "tests",
-    "config/config.toml",
+    "config/config.json",
 }
 EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".db", ".sqlite", ".wal", ".shm", ".pem", ".key"}
 EXECUTABLES = {"install.sh", "install-termux.sh"}
@@ -221,7 +218,6 @@ def main(argv: list[str] | None = None) -> int:
         "channel": "stable" if not re.search(r"[.-](a|b|rc|beta|alpha|dev)", version.lower()) else "beta",
         "min_python": "3.10",
         "platforms": ["any"],
-        "schema_version": 2,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(mtime)),
         "source_date_epoch": mtime,
         "signature_algorithm": "ed25519",
@@ -229,11 +225,9 @@ def main(argv: list[str] | None = None) -> int:
         "install_paths": [
             "instatrace",
             "updater",
-            "modules",
             "scripts",
             "docs",
             ".github",
-            "examples",
             "VERSION",
             "main.py",
             "pyproject.toml",
@@ -247,8 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             "LICENSE",
             "install.sh",
             "install-termux.sh",
-            "config/config.example.toml",
-    "config/update.json",
+            "config/config.example.json",
         ],
         "assets": assets,
     }

@@ -23,9 +23,8 @@ coverage.xml
 # Scan output is personal data: never commit it.
 /results/**
 !/results/.gitkeep
-/database/*
-!/database/.gitkeep
-# Real configuration can contain API keys.
+# Local configuration is user data.
+/config/config.json
 /config/config.toml
 # Update runtime state (downloads, journals, locks, logs, backups).
 /updates/

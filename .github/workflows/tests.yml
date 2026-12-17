@@ -46,19 +46,15 @@ jobs:
         run: |
           instatrace --version
           instatrace --help
-          instatrace dorks --username ci_smoke_test --engine manual --output-dir /tmp/instatrace-ci
-          test -f /tmp/instatrace-ci/ci_smoke_test/dorks.txt
-          instatrace web --help
-          instatrace ai --help
           python - <<'PY'
-          from fastapi.testclient import TestClient
-          from instatrace.web.app import create_app
+          from pathlib import Path
 
-          with TestClient(create_app(recover_stale=False)) as client:
-              assert client.get("/").status_code == 200
-              assert client.get("/static/app.js").status_code == 200
-              assert client.get("/api/healthz").json()["version"] == "7.0.0"
-          print("web dashboard smoke test passed")
+          from instatrace.links import LinkStore
+
+          store = LinkStore(Path("/tmp/instatrace-ci"), "ci_smoke_test")
+          assert store.add("https://www.instagram.com/p/SMOKE001/", "post") == "added"
+          assert (store.directory / "post_links.txt").read_text().strip().endswith("/p/SMOKE001/")
+          print("TXT store smoke test passed")
           PY
 
   package:

@@ -40,7 +40,7 @@ class BackupError(UpdateError):
 
 
 class MigrationError(UpdateError):
-    """A database migration failed."""
+    """A staged release validation failed."""
 
 
 class HealthCheckError(UpdateError):

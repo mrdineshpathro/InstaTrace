@@ -1,18 +1,19 @@
 # Contributing to InstaTrace
 
-Thanks for helping improve InstaTrace. The project is intentionally small,
-dependency-light and test-first.
+InstaTrace is intentionally small: a TXT-only CLI, three HTTP/HTML libraries and
+a signed updater. Please keep it that way.
 
 ## Ground rules
 
-- Public or explicitly authorized data only. Never add authentication,
-  cookie/session handling, CAPTCHA solving, proxy rotation for evasion, or
-  private-content scraping. Such pull requests are rejected.
-- No telemetry, no upload of reports, no third-party analytics.
-- Every network feature must be testable with `httpx.MockTransport`.
-- No placeholder implementations or fabricated sample data.
+- Public or explicitly authorized data only.
+- Never add login/session handling, CAPTCHA solving, proxy rotation for evasion,
+  private-content scraping, media downloading, a database, AI models or a web
+  dashboard.
+- No telemetry or third-party analytics.
+- Network features must be testable with `httpx.MockTransport` and canned HTML.
+- No fabricated results, placeholder implementations or sample PII.
 
-## Development setup
+## Setup
 
 ```bash
 git clone https://github.com/mrdineshpathro/InstaTrace.git
@@ -20,55 +21,49 @@ cd InstaTrace
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements-dev.txt
-pip install -e .
+pip install -e . --no-deps
 ```
 
-## Before opening a pull request
+## Before a pull request
 
 ```bash
 ruff check .
 pytest -q
-instatrace --help
-instatrace dorks --username ci_smoke_test --engine manual --output-dir /tmp/it-ci
+python main.py --version
+python main.py --username example_user --module profile --no-update-check --depth quick
 ```
 
-- Add tests for new parsers, modules or CLI behaviour.
-- Keep modules deterministic and offline-testable.
-- Update `README.md`, `docs/` and `CHANGELOG.md` when behaviour changes.
-- Regenerate the sample report if the HTML template or output layout changed:
-  `python3 scripts/make_sample_report.py`.
-- Never commit `config/config.toml`, `results/`, `database/*.db`, API keys or
-  real export data.
+The last command requires network access and may legitimately return no results.
+Never commit real result data or an Instagram export.
 
-## Adding a search provider
+## Adding a provider
 
-1. Subclass `instatrace.search.base.SearchProvider` in `search/providers.py`.
-2. Set `name`, `display_name`, `requires_key` and implement `dork_url()` and
-   `search()`.
-3. Return `SearchResult` with an honest status (`ok`, `empty`, `blocked`,
-   `error`, `skipped`); never raise for HTTP failures.
-4. Do not attempt to bypass CAPTCHAs or rate limits.
-5. Add parser tests with a saved HTML/JSON fixture and a `MockTransport` test.
-6. Register keys through `config.PROVIDER_ENV_KEYS` and document them.
+1. Add a parser branch in `instatrace/search.py` using a public HTML endpoint only.
+2. Return `SearchHit` values with the real provider name and query.
+3. Detect blocks/CAPTCHA and return `SearchOutcome(status="blocked")`.
+4. Add a saved HTML fixture and a `MockTransport` test.
+5. Add the provider to `PROVIDER_NAMES` and document it.
 
-## Adding a discovery module
+Do not add API-key providers, browser automation or anything that evades access
+controls. Rate limits must remain per-provider.
 
-Subclass `instatrace.modules.base.BaseModule`, implement `async run(ctx)`, and
-add the class to `BUILTIN_MODULE_CLASSES` (or ship it as a plugin in `modules/`).
-Use `ctx.run_queries()`/`ctx.run_dorks()` for searching and `ctx.add_urls()` for
-storage so confidence, deduplication and reporting keep working.
+## Changing output
 
-## Code style
+The eight filenames and URL-only format are part of the contract. If you change
+canonicalization, update `tests/test_links.py`, the README and `CHANGELOG.md`.
+Never merge unverified links into `all_instagram_links.txt`.
 
-- Python 3.10+, type hints, `from __future__ import annotations`.
-- `ruff` defaults from `pyproject.toml` (line length 120).
-- Comments explain *why*, not *what*.
-- Errors that users can act on should become notes, not stack traces.
+## Updater changes
 
-## Security issues
+Any change to signing, extraction, activation paths, backups or rollback needs a
+test in `tests/test_updater.py`. The release must remain installable only after
+signature and checksum verification.
 
-Do not open a public issue. Follow [`SECURITY.md`](SECURITY.md).
+## Style
 
-## License
+Python 3.10+, type hints, `from __future__ import annotations`; `ruff` line
+length 120. Comments explain *why*. User-facing errors should be actionable.
 
-By contributing you agree your work is licensed under the MIT License.
+Security issues: follow [`SECURITY.md`](SECURITY.md), not a public issue.
+
+By contributing you agree your work is MIT licensed.

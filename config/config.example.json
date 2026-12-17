@@ -1,0 +1,12 @@
+{
+  "output_dir": "results",
+  "timeout": 15,
+  "retries": 1,
+  "rate_limit": 1.0,
+  "concurrency": 3,
+  "depth": "standard",
+  "providers": ["duckduckgo", "bing", "mojeek"],
+  "verify_tls": true,
+  "proxy": null,
+  "max_hits": 25
+}

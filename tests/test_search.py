@@ -1,232 +1,101 @@
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 import pytest
 
 from instatrace.search import (
-    BingProvider,
-    BraveProvider,
-    DuckDuckGoProvider,
-    GoogleCSEProvider,
-    ManualProvider,
-    MojeekProvider,
-    SerpApiProvider,
-    build_provider,
-    known_providers,
-    parse_bing,
-    parse_duckduckgo,
-    parse_duckduckgo_lite,
-    parse_mojeek,
+    SearchClient,
+    looks_blocked,
+    parse_results,
+    unwrap_href,
 )
-from instatrace.search.providers import decode_bing_url, looks_blocked
-
-from .conftest import fixture_path, load_fixture, load_json_fixture
+from tests.conftest import load_fixture
 
 
-def client_for(handler) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+def test_duckduckgo_parser_and_redirect() -> None:
+    hits = parse_results("duckduckgo", load_fixture("ddg.html"), "alice")
+    assert len(hits) == 2
+    assert hits[0].url == "https://www.instagram.com/p/DEMOddg001/"
+    assert hits[1].url == "https://www.instagram.com/reel/DEMOddg002/"
+    assert "cyber_owl_demo" in hits[0].snippet
 
 
-def test_parsing_ddg_html() -> None:
-    rows = parse_duckduckgo(load_fixture("ddg.html"))
-    assert len(rows) == 2
-    title, url, snippet = rows[0]
-    assert "cyber_owl_demo" in title
-    assert url == "https://www.instagram.com/p/DEMOddg001/"
-    assert "OSINT hygiene" in snippet
-    assert rows[1][1] == "https://www.instagram.com/reel/DEMOddg002/"
+def test_bing_parser_decodes_redirect_without_following_it() -> None:
+    hits = parse_results("bing", load_fixture("bing.html"), "alice")
+    assert [hit.url for hit in hits] == [
+        "https://www.instagram.com/p/DEMObing1/",
+        "https://www.instagram.com/reel/DEMObing2/",
+    ]
 
 
-def test_parsing_ddg_lite() -> None:
-    rows = parse_duckduckgo_lite(load_fixture("ddg_lite.html"))
-    assert rows
-    assert rows[0][1] == "https://www.instagram.com/p/DEMOlite1/"
-    assert "cyber_owl_demo" in rows[0][2]
+def test_mojeek_parser() -> None:
+    hits = parse_results("mojeek", load_fixture("mojeek.html"), "alice")
+    assert [hit.url for hit in hits] == [
+        "https://www.instagram.com/p/DEMOmjk01/",
+        "https://www.instagram.com/cyber_owl_demo/",
+    ]
 
 
-def test_parsing_bing_and_decoding() -> None:
-    rows = parse_bing(load_fixture("bing.html"))
-    assert len(rows) == 2
-    assert rows[0][1] == "https://www.instagram.com/p/DEMObing1/"
-    assert rows[1][1] == "https://www.instagram.com/reel/DEMObing2/"
+def test_blocked_detection() -> None:
+    assert looks_blocked(429, "")
+    assert looks_blocked(403, "")
+    assert looks_blocked(200, load_fixture("captcha.html"))
+    assert not looks_blocked(200, load_fixture("ddg.html"))
 
 
-def test_decode_bing_url_variants() -> None:
-    assert decode_bing_url("https://www.instagram.com/p/ABC123/") == "https://www.instagram.com/p/ABC123/"
-    assert decode_bing_url("https://www.bing.com/ck/a?u=a1nonsense") == "https://www.bing.com/ck/a?u=a1nonsense"
-    encoded = "a1" + __import__("base64").urlsafe_b64encode(b"https://example.com/x").decode().rstrip("=")
-    assert decode_bing_url(f"https://www.bing.com/ck/a?u={encoded}") == "https://example.com/x"
-
-
-def test_parsing_mojeek() -> None:
-    rows = parse_mojeek(load_fixture("mojeek.html"))
-    assert len(rows) == 2
-    assert rows[0][1] == "https://www.instagram.com/p/DEMOmjk01/"
-
-
-def test_looks_blocked() -> None:
-    assert looks_blocked(load_fixture("captcha.html"))
-    assert not looks_blocked("<html>normal results</html>")
-
-
-async def test_duckduckgo_search(config) -> None:
-    provider = DuckDuckGoProvider(config)
-    assert provider.availability() == (True, "ready")
-    assert "duckduckgo.com" in provider.dork_url("site:instagram.com")
-    client = client_for(lambda request: httpx.Response(200, text=load_fixture("ddg.html")))
-    async with client:
-        result = await provider.search(client, "site:instagram.com", limit=10)
-    assert result.status == "ok"
-    assert result.count == 2
-    assert result.engine == "duckduckgo"
-    assert result.hits[0].query == "site:instagram.com"
-
-
-async def test_duckduckgo_falls_back_to_lite(config) -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        if "lite.duckduckgo.com" in str(request.url):
-            return httpx.Response(200, text=load_fixture("ddg_lite.html"))
-        return httpx.Response(200, text="")
-
-    provider = DuckDuckGoProvider(config)
-    client = client_for(handler)
-    async with client:
-        result = await provider.search(client, "site:instagram.com")
-    assert result.status == "ok"
-    assert result.hits[0].url.endswith("DEMOlite1/")
-
-
-async def test_duckduckgo_blocked(config) -> None:
-    provider = DuckDuckGoProvider(config)
-    client = client_for(lambda request: httpx.Response(403, text="blocked"))
-    async with client:
-        result = await provider.search(client, "query")
-    assert result.status == "blocked"
-    assert "never" in result.error.lower()
-
-
-async def test_duckduckgo_captcha_page(config) -> None:
-    provider = DuckDuckGoProvider(config)
-    client = client_for(lambda request: httpx.Response(200, text=load_fixture("captcha.html")))
-    async with client:
-        result = await provider.search(client, "query")
-    assert result.status in {"blocked", "empty"}
-
-
-async def test_bing_search(config) -> None:
-    provider = BingProvider(config)
-    client = client_for(lambda request: httpx.Response(200, text=load_fixture("bing.html")))
-    async with client:
-        result = await provider.search(client, "cyber_owl_demo", limit=5)
-    assert result.status == "ok"
-    assert result.count == 2
-
-
-async def test_mojeek_search(config) -> None:
-    provider = MojeekProvider(config)
-    client = client_for(lambda request: httpx.Response(200, text=load_fixture("mojeek.html")))
-    async with client:
-        result = await provider.search(client, "cyber_owl_demo")
-    assert result.count == 2
-
-
-async def test_google_requires_keys(config) -> None:
-    provider = GoogleCSEProvider(config)
-    ok, reason = provider.availability()
-    assert not ok
-    assert "INSTATRACE_GOOGLE_API_KEY" in reason
-    client = client_for(lambda request: httpx.Response(200, json={}))
-    async with client:
-        result = await provider.search(client, "q")
-    assert result.status == "skipped"
-
-
-async def test_google_search(config) -> None:
-    configured = config.with_overrides(api_keys={"google_api_key": "key", "google_cx": "cx"})
-    provider = GoogleCSEProvider(configured)
-    assert provider.availability() == (True, "ready")
-    payload = {
-        "items": [
-            {"title": "Post", "link": "https://www.instagram.com/p/GOOG001/", "snippet": "cyber_owl_demo"},
-            {"title": "Reel", "link": "https://www.instagram.com/reel/GOOG002/", "snippet": "demo"},
-        ]
-    }
-    client = client_for(lambda request: httpx.Response(200, json=payload))
-    async with client:
-        result = await provider.search(client, "site:instagram.com", limit=5)
-    assert result.status == "ok"
-    assert result.count == 2
-    assert result.hits[0].engine == "google"
-
-
-async def test_google_quota_error(config) -> None:
-    configured = config.with_overrides(api_keys={"google_api_key": "key", "google_cx": "cx"})
-    provider = GoogleCSEProvider(configured)
-    client = client_for(lambda request: httpx.Response(403, json={"error": "quota"}))
-    async with client:
-        result = await provider.search(client, "q")
-    assert result.status == "blocked"
-    assert "quota" in result.error.lower()
-
-
-async def test_brave_requires_and_searches(config) -> None:
-    assert BraveProvider(config).availability()[0] is False
-    configured = config.with_overrides(api_keys={"brave_api_key": "secret"})
-    provider = BraveProvider(configured)
-    payload = {"web": {"results": [{"title": "T", "url": "https://www.instagram.com/p/BRAVE1/", "description": "d"}]}}
-    client = client_for(lambda request: httpx.Response(200, json=payload))
-    async with client:
-        result = await provider.search(client, "q", limit=5)
-    assert result.status == "ok"
-    assert result.hits[0].url.endswith("BRAVE1/")
-
-
-async def test_serpapi_requires_and_searches(config) -> None:
-    assert SerpApiProvider(config).availability()[0] is False
-    configured = config.with_overrides(api_keys={"serpapi_key": "secret"})
-    provider = SerpApiProvider(configured)
-    payload = {"organic_results": [{"title": "T", "link": "https://www.instagram.com/p/SERP1/", "snippet": "s"}]}
-    client = client_for(lambda request: httpx.Response(200, json=payload))
-    async with client:
-        result = await provider.search(client, "q", limit=5)
-    assert result.count == 1
-
-
-async def test_serpapi_error_payload(config) -> None:
-    configured = config.with_overrides(api_keys={"serpapi_key": "secret"})
-    provider = SerpApiProvider(configured)
-    client = client_for(lambda request: httpx.Response(200, json={"error": "Invalid API key"}))
-    async with client:
-        result = await provider.search(client, "q")
-    assert result.status == "blocked"
-    assert "Invalid API key" in result.error
-
-
-async def test_manual_provider(config) -> None:
-    provider = ManualProvider(config)
-    assert provider.supports_manual
-    client = client_for(lambda request: httpx.Response(200))
-    async with client:
-        result = await provider.search(client, "site:instagram.com")
-    assert result.status == "manual"
-    assert "duckduckgo.com" in result.dork_url
-
-
-def test_registry() -> None:
-    providers = known_providers()
-    for name in ("duckduckgo", "bing", "mojeek", "google", "brave", "serpapi"):
-        assert name in providers
+def test_unknown_engine_or_redirect_is_handled() -> None:
     with pytest.raises(ValueError):
-        build_provider("unknown-engine", config=None)  # type: ignore[arg-type]
+        parse_results("google", "<html></html>", "alice")
+    assert unwrap_href("https://example.com/x", "duckduckgo") == "https://example.com/x"
 
 
-def test_provider_parsers_handle_empty_html() -> None:
-    assert parse_duckduckgo("") == []
-    assert parse_bing("") == []
-    assert parse_mojeek("") == []
-    assert parse_duckduckgo_lite("") == []
+def test_search_client_parses_with_mock_transport(config) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host in {"html.duckduckgo.com", "lite.duckduckgo.com"}
+        return httpx.Response(200, text=load_fixture("ddg.html"))
+
+    client = SearchClient(config, transport=httpx.MockTransport(handler))
+    outcome = asyncio.run(client.search("duckduckgo", '"alice" site:instagram.com'))
+    assert outcome.status == "ok"
+    assert len(outcome.hits) == 2
 
 
-def test_fixture_paths_exist() -> None:
-    assert fixture_path("ddg.html").exists()
-    assert load_json_fixture("profile_api.json")["status"] == "ok"
+def test_search_client_reports_http_failure_without_fabricating(config) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="temporary failure")
+
+    client = SearchClient(config.with_overrides(retries=0), transport=httpx.MockTransport(handler))
+    outcome = asyncio.run(client.search("duckduckgo", "query"))
+    assert outcome.status == "error"
+    assert outcome.hits == []
+    assert "500" in outcome.error
+
+
+def test_search_client_stops_on_blocked_provider(config) -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, text="slow down")
+
+    client = SearchClient(config.with_overrides(retries=3), transport=httpx.MockTransport(handler))
+    outcome = asyncio.run(client.search("bing", "query"))
+    assert outcome.status == "blocked"
+    assert outcome.hits == []
+
+
+def test_results_are_bounded_by_max_hits(config) -> None:
+    rows = "".join(
+        f'<li class="b_algo"><h2><a href="https://www.instagram.com/p/CODE{i:04d}/">x</a></h2></li>'
+        for i in range(30)
+    )
+    body = f"<html><body>{rows}</body></html>"
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=body)
+
+    client = SearchClient(
+        config.with_overrides(max_hits=5, providers=("bing",)),
+        transport=httpx.MockTransport(handler),
+    )
+    outcome = asyncio.run(client.search("bing", "q"))
+    assert len(outcome.hits) == 5

@@ -31,7 +31,7 @@ from .paths import UpdatePaths
 from .verifier import extract_archive, verify_download
 
 DependencyInstaller = Callable[[Path], None]
-MigrationRunner = Callable[[Path, Path], dict[str, Any]]
+MigrationRunner = Callable[[Path, Path | None], dict[str, Any]]
 HealthChecker = Callable[[Path], None]
 ProgressCallback = Callable[[str, str, int, int, int], None]
 
@@ -123,7 +123,7 @@ def _default_health(staged_root: Path) -> None:
         [
             sys.executable,
             "-c",
-            "import instatrace, updater; from instatrace.config import load_config; "
+            "import instatrace, updater; from instatrace.config import AppConfig; "
             "print(instatrace.__version__, updater.__version__)",
         ],
         cwd=staged_root,
@@ -154,7 +154,7 @@ class Installer:
         self.health_checker = health_checker or _default_health
         self.lock = lock or UpdateLock(paths.lock_file)
 
-    def _run_migration(self, staged_root: Path, database_path: Path) -> dict[str, Any]:
+    def _run_migration(self, staged_root: Path, database_path: Path | None = None) -> dict[str, Any]:
         return run_in_staged_code(staged_root, database_path)
 
     @property
@@ -405,8 +405,8 @@ class Installer:
                     progress("dependencies", "Installing dependencies in the application environment", 0, 0, 30)
                 self.dependency_installer(staged_root)
                 if progress:
-                    progress("migration", "Running versioned database migrations", 0, 0, 45)
-                migration = self.migration_runner(staged_root, options.database_path or self.paths.root / "database" / "instatrace.db")
+                    progress("staged-check", "Validating the staged release layout", 0, 0, 45)
+                migration = self.migration_runner(staged_root, options.database_path)
                 journal["migration"] = migration
                 self._journal(journal)
                 if progress:

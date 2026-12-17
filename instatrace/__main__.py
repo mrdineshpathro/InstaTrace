@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .cli import app
+from .cli import cli_entry
 
-if __name__ == "__main__":  # pragma: no cover - module entry point
-    app()
+if __name__ == "__main__":  # pragma: no cover
+    cli_entry()

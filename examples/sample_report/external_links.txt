@@ -1,3 +1,0 @@
-https://example.org/owl
-https://example.org/owl-talks
-https://example.org/blog/public-osint-roundup

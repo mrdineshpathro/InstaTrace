@@ -97,7 +97,7 @@ class UpdateSettings:
         return asdict(self.normalised())
 
     def public_dict(self) -> dict[str, Any]:
-        """Settings safe to return to the dashboard."""
+        """Settings safe to display in the CLI."""
         data = self.to_dict()
         data["auto_install_effective"] = bool(data["auto_install"] and not data["ask_before_install"])
         return data
