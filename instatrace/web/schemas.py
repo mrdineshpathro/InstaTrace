@@ -38,12 +38,51 @@ class WebUpdate(BaseModel):
     token: str | None = None
 
 
+class AIUpdate(BaseModel):
+    enabled: bool | None = None
+    base_url: str | None = Field(default=None, max_length=300)
+    model: str | None = Field(default=None, max_length=160)
+    timeout: float | None = Field(default=None, ge=5, le=600)
+    keep_alive: str | None = Field(default=None, max_length=40)
+    context_limit: int | None = Field(default=None, ge=512, le=131072)
+    max_output_tokens: int | None = Field(default=None, ge=64, le=8192)
+    num_gpu: int | None = Field(default=None, ge=-1, le=999)
+    num_thread: int | None = Field(default=None, ge=0, le=128)
+    batch_size: int | None = Field(default=None, ge=1, le=40)
+    max_evidence_chars: int | None = Field(default=None, ge=1000, le=60000)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_retries: int | None = Field(default=None, ge=0, le=3)
+
+
+class AIAnalyzeRequest(BaseModel):
+    scan_id: int | None = Field(default=None, ge=1)
+    model: str | None = Field(default=None, max_length=160)
+    force: bool = False
+    tasks: list[str] = Field(default_factory=lambda: ["classify", "summary", "notes"])
+
+
+class AIAskRequest(BaseModel):
+    question: str = Field(..., min_length=3, max_length=1000)
+    model: str | None = Field(default=None, max_length=160)
+
+
+class AIModelRequest(BaseModel):
+    model: str = Field(..., min_length=1, max_length=160)
+
+
+class AIDorkRequest(BaseModel):
+    username: str | None = Field(default=None, max_length=120)
+    scan_id: int | None = Field(default=None, ge=1)
+    model: str | None = Field(default=None, max_length=160)
+
+
 class SettingsUpdate(BaseModel):
     general: GeneralUpdate | None = None
     search: SearchUpdate | None = None
     api_keys: dict[str, str] | None = None
     clear_api_keys: list[str] = Field(default_factory=list)
     web: WebUpdate | None = None
+    ai: AIUpdate | None = None
 
 
 class ImportRequest(BaseModel):
@@ -51,4 +90,14 @@ class ImportRequest(BaseModel):
     kind: str = "both"
 
 
-__all__ = ["ControlRequest", "ImportRequest", "ScanRequest", "SettingsUpdate"]
+__all__ = [
+    "AIAnalyzeRequest",
+    "AIAskRequest",
+    "AIDorkRequest",
+    "AIModelRequest",
+    "AIUpdate",
+    "ControlRequest",
+    "ImportRequest",
+    "ScanRequest",
+    "SettingsUpdate",
+]

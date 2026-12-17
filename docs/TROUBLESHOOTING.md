@@ -358,3 +358,63 @@ on the database/report counters instead.
 The check calls `api.github.com`; offline or rate-limited environments show the
 failure in the Version view and continue to work. There is no automatic
 download, and cached results expire after 15 minutes.
+
+## Local AI (v3.0)
+
+The AI engine is optional and only reads saved SQLite results. If it is
+unavailable, scans, reports and the rest of the dashboard keep working.
+
+### Dashboard says `OFFLINE — Cannot reach Ollama`
+
+```bash
+ollama serve
+curl http://127.0.0.1:11434/api/tags
+instatrace ai status
+```
+
+If Ollama uses another local port, set it in **AI models** or `ai.base_url`.
+Public endpoints are rejected; use a loopback or private-network address.
+InstaTrace ignores developer proxy environment variables for its local Ollama
+request.
+
+### `No models installed`
+
+```bash
+ollama pull qwen2.5:3b
+instatrace ai status
+```
+
+Then press **Re-detect models**. InstaTrace never downloads a model itself.
+
+### `model requires more system memory` / CUDA out of memory
+
+The GTX 1650 has 4 GB VRAM. Use a 3B or smaller Q4 model and a 4096-token
+context. In **AI models**:
+
+- set **GPU layers** to `0` to run on CPU; or
+- lower the layer count until the model fits;
+- unload other GPU applications and press **Unload model**;
+- reduce `batch_size` and `max_evidence_chars`.
+
+### AI times out
+
+Increase `ai.timeout` (5–600 seconds), or reduce `context_limit`,
+`max_evidence_chars` and `batch_size`. A partial analysis preserves findings
+from batches that completed. Retry when the machine is less loaded.
+
+### The answer says it lacks evidence / is unsupported
+
+That is the safety behaviour. The model may only answer from saved scan metadata.
+Ask a narrower question, run a deeper scan first, or inspect the scan's results.
+Answers without a cited local source are explicitly marked unsupported.
+
+### AI finds only false positives
+
+The target may have little public indexed content, or the query matched a generic
+string. Review the source URL and reason; scan with more modules/engines or use
+manual mode. AI never turns a query-only association into confirmed ownership.
+
+### Model stays loaded
+
+Set `ai.keep_alive = "2m"` (default) or shorter, or press **Unload model**. The
+AI engine has no background inference loop.

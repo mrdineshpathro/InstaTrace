@@ -37,30 +37,41 @@ from .. import (
     WEB_DASHBOARD_URL,
     __version__,
 )
+from ..ai import AIAnalyzer, AIError
+from ..ai.client import validate_base_url
+from ..ai.reporting import render_ai_markdown
 from ..config import DEPTHS, AppConfig, ConfigError, init_config, load_config, set_config_value
 from ..database import SCHEMA_VERSION, Database
 from ..dorks import build_dorks, dorks_as_text, expand_modules
 from ..importer import ImportError_, import_export
 from ..models import isoformat, utcnow
 from ..modules import module_names, module_registry
-from ..report import ReportError, ReportGenerator
+from ..report import ReportError, ReportGenerator, regenerate
 from ..search import build_provider, known_providers
 from ..services import ServiceError, store_parsed_import
 from ..utils import ValidationError, safe_path_component, validate_username
 from .auth import is_authenticated, websocket_authenticated
 from .manager import ManagerError, ScanManager
-from .schemas import ScanRequest, SettingsUpdate
+from .schemas import (
+    AIAnalyzeRequest,
+    AIAskRequest,
+    AIDorkRequest,
+    AIModelRequest,
+    ScanRequest,
+    SettingsUpdate,
+)
 from .system import system_metrics
 from .updates import check_for_updates
 
 router = APIRouter(prefix="/api")
 
-DOWNLOADABLE_SUFFIXES = {".html", ".htm", ".csv", ".json", ".txt", ".log"}
+DOWNLOADABLE_SUFFIXES = {".html", ".htm", ".csv", ".json", ".txt", ".log", ".md"}
 EXPORT_TYPES = {
     "html": ("text/html; charset=utf-8", "html"),
     "json": ("application/json; charset=utf-8", "json"),
     "csv": ("text/csv; charset=utf-8", "csv"),
     "txt": ("text/plain; charset=utf-8", "txt"),
+    "md": ("text/markdown; charset=utf-8", "md"),
 }
 FEATURE_LIST = (
     "FastAPI backend with WebSocket scan progress",
@@ -71,7 +82,12 @@ FEATURE_LIST = (
     "SQLite scan history with duplicate detection",
     "Searchable/filterable dashboard with source attribution",
     "Dark and light themes",
-    "TXT, JSON, CSV and HTML downloads, plus ZIP bundles",
+    "TXT, JSON, CSV, Markdown and HTML downloads, plus ZIP bundles",
+    "Optional local AI analyst via Ollama (no cloud calls)",
+    "AI result classification, false-positive and duplicate detection",
+    "AI scan summaries, research notes and source-cited reports",
+    "Natural-language questions against saved local results",
+    "AI dork suggestions and model/GPU/context controls",
     "Settings, system monitoring, version and update checks",
 )
 
@@ -200,6 +216,7 @@ def version_info(request: Request, db: DB, config: CFG, manager: MGR) -> dict[st
         "features": list(FEATURE_LIST),
         "modules": module_names(),
         "depth": DEPTHS,
+        "ai": config.to_public_dict().get("ai", {}),
     }
 
 
@@ -419,6 +436,20 @@ def scan_results(
     except ReportError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     items = list(data["urls"])
+    ai_map = db.ai_finding_map(scan_id)
+    for item in items:
+        verdict = ai_map.get(int(item["id"]))
+        if verdict:
+            item["ai"] = {
+                "category": verdict.get("category"),
+                "original_category": verdict.get("original_category"),
+                "verification": verdict.get("verification"),
+                "false_positive": bool(verdict.get("false_positive")),
+                "duplicate_of": verdict.get("duplicate_of"),
+                "confidence": verdict.get("confidence"),
+                "reason": verdict.get("reason"),
+                "model": verdict.get("model"),
+            }
     needle = q.strip().lower()
 
     def matches(row: dict[str, Any]) -> bool:
@@ -536,6 +567,7 @@ def download_artifact(scan_id: int, artifact: str, db: DB, config: CFG) -> Respo
         ".json": "application/json; charset=utf-8",
         ".log": "text/plain; charset=utf-8",
         ".txt": "text/plain; charset=utf-8",
+        ".md": "text/markdown; charset=utf-8",
     }.get(candidate.suffix.lower(), "application/octet-stream")
     return Response(
         candidate.read_bytes(),
@@ -752,6 +784,7 @@ def _settings_payload(config: AppConfig, web: Any) -> dict[str, Any]:
         "search": {"providers": list(config.providers), "default_depth": config.default_depth},
         "api_keys": keys,
         "configured_keys": {name: bool(value) for name, value in (config.api_keys or {}).items()},
+        "ai": public.get("ai") or {},
         "web": web.public_dict(),
         "paths": {
             "config": str(config.config_path),
@@ -812,6 +845,18 @@ def update_settings(
             if key in {"google_api_key", "google_cx", "brave_api_key", "serpapi_key"}:
                 set_config_value(path, f"api_keys.{key}", "")
                 changed.append(f"api_keys.{key}")
+        if payload.ai:
+            data = payload.ai.model_dump(exclude_none=True)
+            if "base_url" in data:
+                try:
+                    data["base_url"] = validate_base_url(str(data["base_url"]))
+                except AIError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+            if "keep_alive" in data and not str(data["keep_alive"]).strip():
+                raise HTTPException(status_code=422, detail="keep_alive cannot be empty.")
+            for key, value in data.items():
+                set_config_value(path, f"ai.{key}", value)
+                changed.append(f"ai.{key}")
         token_changed = False
         if payload.web and payload.web.token is not None and payload.web.token.strip():
             token = payload.web.token.strip()
@@ -872,10 +917,188 @@ def bootstrap(request: Request, db: DB, config: CFG, manager: MGR) -> dict[str, 
             "modules": ["profile", "posts", "reels", "mentions", "comments"],
             "formats": ["html", "csv", "json"],
         },
+        "ai": config.to_public_dict().get("ai", {}),
         "scans": scans,
         "jobs": manager.active_jobs(),
         "system": system_metrics(config.root),
     }
+
+
+# ------------------------------------------------------------------- AI API
+def _ai_error(exc: AIError) -> HTTPException:
+    return HTTPException(status_code=getattr(exc, "status_code", 502), detail=str(exc))
+
+
+def _reload_config(request: Request) -> AppConfig:
+    config: AppConfig = request.app.state.config
+    refreshed = load_config(
+        config.config_path,
+        root=config.root,
+        overrides=getattr(request.app.state, "config_overrides", {}),
+    )
+    request.app.state.config = refreshed
+    request.app.state.manager.config = refreshed
+    return refreshed
+
+
+def _analysis_payload(analysis: dict[str, Any] | None, db: Database, scan_id: int) -> dict[str, Any]:
+    row = db.get_scan(scan_id)
+    username = str(row["username"]) if row else ""
+    return {
+        "scan_id": scan_id,
+        "username": username,
+        "analysis": analysis,
+        "queries": db.ai_queries_for(scan_id),
+        "dorks": db.latest_ai_dork_suggestions(username) if username else [],
+    }
+
+
+def _refresh_ai_reports(config: AppConfig, db: Database, scan_id: int, analysis: dict[str, Any]) -> dict[str, Any]:
+    """Refresh HTML/JSON/Markdown artifacts after an AI analysis.
+
+    Report failures must not discard a successful AI result.
+    """
+    try:
+        files = regenerate(config, db, scan_id, formats=["html"])
+    except Exception as exc:  # pragma: no cover - I/O defensive path
+        analysis["report_error"] = str(exc)
+        return analysis
+    analysis["artifacts"] = {
+        name: str(path) for name, path in files.items() if name in {"report.html", "ai_report.md", "ai_findings.json"}
+    }
+    return analysis
+
+
+@router.get("/ai/status")
+def ai_status(config: CFG) -> dict[str, Any]:
+    """Detect Ollama, installed models and currently loaded models."""
+    return AIAnalyzer(config).status()
+
+
+@router.get("/ai/models")
+def ai_models(config: CFG) -> dict[str, Any]:
+    return AIAnalyzer(config).status()
+
+
+@router.post("/ai/model")
+def ai_select_model(payload: AIModelRequest, request: Request, config: CFG) -> dict[str, Any]:
+    analyzer = AIAnalyzer(config)
+    try:
+        model, models = analyzer.select_model(payload.model)
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+    init_config(config.config_path, overwrite=False)
+    try:
+        set_config_value(config.config_path, "ai.model", model)
+    except ConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    refreshed = _reload_config(request)
+    return {
+        "model": model,
+        "models": [item.to_dict() for item in models],
+        "settings": refreshed.to_public_dict().get("ai", {}),
+    }
+
+
+@router.post("/ai/unload")
+def ai_unload(payload: AIModelRequest, config: CFG) -> dict[str, Any]:
+    try:
+        return AIAnalyzer(config).unload(payload.model)
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+
+
+@router.post("/ai/analyze")
+def ai_analyze(payload: AIAnalyzeRequest, config: CFG, db: DB) -> dict[str, Any]:
+    if payload.scan_id is None:
+        raise HTTPException(status_code=422, detail="scan_id is required.")
+    analyzer = AIAnalyzer(config, db)
+    try:
+        analysis = analyzer.analyze(
+            payload.scan_id,
+            model=payload.model,
+            force=payload.force,
+            tasks=payload.tasks,
+        )
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+    analysis = _refresh_ai_reports(config, db, payload.scan_id, analysis)
+    return _analysis_payload(analysis, db, payload.scan_id)
+
+
+@router.get("/scans/{scan_id}/ai")
+def scan_ai(scan_id: int, db: DB) -> dict[str, Any]:
+    _scan_row(db, scan_id)
+    return _analysis_payload(db.latest_ai_analysis(scan_id), db, scan_id)
+
+
+@router.post("/scans/{scan_id}/ai/analyze")
+def scan_ai_analyze(
+    scan_id: int,
+    payload: AIAnalyzeRequest,
+    config: CFG,
+    db: DB,
+) -> dict[str, Any]:
+    _scan_row(db, scan_id)
+    analyzer = AIAnalyzer(config, db)
+    try:
+        analysis = analyzer.analyze(
+            scan_id,
+            model=payload.model,
+            force=payload.force,
+            tasks=payload.tasks,
+        )
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+    analysis = _refresh_ai_reports(config, db, scan_id, analysis)
+    return _analysis_payload(analysis, db, scan_id)
+
+
+@router.post("/scans/{scan_id}/ai/ask")
+def scan_ai_ask(
+    scan_id: int,
+    payload: AIAskRequest,
+    config: CFG,
+    db: DB,
+) -> dict[str, Any]:
+    _scan_row(db, scan_id)
+    analyzer = AIAnalyzer(config, db)
+    try:
+        answer = analyzer.ask(scan_id, payload.question, model=payload.model)
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+    return _analysis_payload(db.latest_ai_analysis(scan_id), db, scan_id) | {"query": answer}
+
+
+@router.post("/scans/{scan_id}/ai/dorks")
+def scan_ai_dorks(
+    scan_id: int,
+    payload: AIDorkRequest,
+    config: CFG,
+    db: DB,
+) -> dict[str, Any]:
+    row = _scan_row(db, scan_id)
+    username = payload.username or str(row["username"])
+    analyzer = AIAnalyzer(config, db)
+    try:
+        result = analyzer.suggest_dorks(username, scan_id=scan_id, model=payload.model)
+    except AIError as exc:
+        raise _ai_error(exc) from exc
+    result["scan_id"] = scan_id
+    result["dorks"] = db.latest_ai_dork_suggestions(username)
+    return result
+
+
+@router.get("/scans/{scan_id}/ai/report")
+def scan_ai_report(scan_id: int, db: DB) -> Response:
+    row = _scan_row(db, scan_id)
+    text = render_ai_markdown(db, scan_id, db.latest_ai_analysis(scan_id))
+    filename = f"instatrace-{safe_path_component(str(row['username']))}-scan-{scan_id}-ai-report.md"
+    return Response(
+        text,
+        media_type="text/markdown; charset=utf-8",
+        headers=_download_headers(filename),
+    )
 
 
 # ----------------------------------------------------------------- websocket

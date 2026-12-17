@@ -1,6 +1,6 @@
-# InstaTrace web dashboard (v2.0)
+# InstaTrace web dashboard (v3.0)
 
-InstaTrace 2.0 adds a local FastAPI dashboard on top of the existing CLI. It runs
+InstaTrace 3.0 adds an optional local AI analyst to the v2 FastAPI dashboard. It runs
 the **same scanner, SQLite database, reports and exports** as the terminal, so
 nothing from v1 is replaced or migrated away. The browser is only a front end:
 all collection happens on your machine, under the same rate limits and ethics
@@ -27,7 +27,7 @@ directory, database path and authentication state before uvicorn starts:
 
 ```
   ==================================================================
-  INSTATRACE OSINT v2.0.0 — WEB DASHBOARD
+  INSTATRACE OSINT v3.0.0 — WEB DASHBOARD
   ==================================================================
   Local address : http://127.0.0.1:8080
   Reports       : /home/you/InstaTrace/results
@@ -83,6 +83,8 @@ and blank fields in `PUT /api/settings` leave the stored key unchanged.
 | **Scan history** | Every local scan with status, engine, URL/verification counts; open, pause, resume, cancel, HTML download and ZIP bundle |
 | **Queries** | The exact dork, engine, module, status, result count and timestamp of every executed query |
 | **Comments** | Authorized comment imports (confirmed) separated from publicly indexed snippets (leads), plus import provenance |
+| **AI engine** | Ollama status, model selection, offline analysis, source-cited findings, false-positive/duplicate review, summaries, notes, natural-language questions and dork suggestions |
+| **AI models** | Dedicated model settings page: enable/disable AI, endpoint, model, timeout, context, output, batch, CPU threads, GPU layers and unload control |
 | **Settings** | Rate limit, concurrency, timeouts, retries, default depth, TLS, proxy, providers, API keys, access token |
 | **Version & updates** | App/developer/Python/platform/database metadata, capabilities, system monitor, GitHub release check |
 
@@ -181,11 +183,15 @@ never presented as verified comment text.
 
 ## Settings
 
-`GET /api/settings` returns general/search/web/path sections, depth presets,
+`GET /api/settings` returns general/search/AI/web/path sections, depth presets,
 known warnings and a `configured_keys` map (booleans only). `PUT /api/settings`
-writes `general.*`, `search.*` and selected API keys through the existing
+writes `general.*`, `search.*`, `ai.*` and selected API keys through the existing
 `set_config_value` helper, reloads `AppConfig`, updates the live manager and
 returns the changed keys plus `restart_required` when the access token changed.
+
+The AI section validates the Ollama URL, context/output limits, timeout, model
+name, GPU layers, CPU threads, batch size, evidence budget and retries. See
+[AI_ENGINE.md](AI_ENGINE.md) for hardware guidance and the full safety model.
 
 Validation covers ranges (`rate_limit` 0.05–20, concurrency 1–16, timeout
 1–180 s, retries 0–10), known providers, at least one provider, known depth names,
@@ -231,7 +237,7 @@ GET    /api/scans/{id}/comments
 GET    /api/scans/{id}/files
 GET    /api/scans/{id}/download/{artifact}
 GET    /api/scans/{id}/bundle
-GET    /api/scans/{id}/export/{html|json|csv|txt}
+GET    /api/scans/{id}/export/{html|json|csv|txt|md}
 POST   /api/scans/{id}/pause
 POST   /api/scans/{id}/resume
 POST   /api/scans/{id}/cancel
@@ -247,7 +253,22 @@ WS     /api/ws/jobs/{job_id}
 POST   /api/imports            (multipart: file, username, kind)
 GET    /api/settings
 PUT    /api/settings
+
+GET    /api/ai/status
+GET    /api/ai/models
+POST   /api/ai/model
+POST   /api/ai/unload
+POST   /api/ai/analyze         (scan_id in body)
+GET    /api/scans/{id}/ai
+POST   /api/scans/{id}/ai/analyze
+POST   /api/scans/{id}/ai/ask
+POST   /api/scans/{id}/ai/dorks
+GET    /api/scans/{id}/ai/report
 ```
+
+AI endpoints return `503` when Ollama is unreachable, `504` on model timeout and
+`422` for invalid settings or an unknown model. Batch failures are isolated and
+stored as a `partial` analysis rather than discarding successful findings.
 
 Errors are standard FastAPI JSON (`{"detail": "..."}`). Expected status codes:
 `401` unauthenticated, `404` unknown scan/job/artifact, `409` invalid state or
@@ -314,6 +335,11 @@ scans are marked in SQLite and can be resumed later.
 | Remote access denied | Non-loopback binds always require a token; use bearer auth or the login page |
 | No scans in history | The dashboard reads the same SQLite database as the CLI; confirm `--db`/`INSTATRACE_DB` and `--output-dir` |
 | Import rejected | Use `.zip`, `.json` or `.html` up to 100 MB from your own export; check the file is not empty |
+| AI shows OFFLINE | Run `ollama serve`; confirm `curl http://127.0.0.1:11434/api/tags`; check the base URL in **AI models** |
+| AI has no models | `ollama pull qwen2.5:3b`, then **Re-detect models** |
+| AI timed out | Raise `ai.timeout` or lower `context_limit`, `batch_size` and `max_evidence_chars` |
+| CUDA out of memory | Set GPU layers to `0` (CPU) or lower it in **AI models**; unload other GPU models |
+| Unsupported AI answer | The response cited no local source. Ask a narrower question about saved results |
 | System metrics show 0% | `/proc` may be restricted (containers); install `psutil` for a fallback, or ignore the first CPU sample |
 
 ## Verification
@@ -321,8 +347,11 @@ scans are marked in SQLite and can be resumed later.
 The web layer is covered by `tests/test_web.py` (dashboard shell/CSP, auth,
 bootstrap/catalogues, full offline scan, filtering/pagination, duplicate metrics,
 downloads/exports/ZIP, pause/resume/cancel, WebSocket snapshot/auth, imports,
-settings validation/token change, update-check stubbing) plus a CLI launch test.
-No test makes a network request.
+settings validation/token change, update-check stubbing) plus `tests/test_ai.py`
+(15 offline AI tests: Ollama detection, local-only endpoint enforcement, model
+selection, analysis, source validation, partial recovery, prompt fencing, memory
+budgets, questions, dorks, reports, AI settings, menu registration and API routes). No test makes a
+network request.
 
 ```bash
 . .venv/bin/activate
@@ -331,4 +360,4 @@ ruff check .
 ```
 
 See also: [USAGE](USAGE.md), [ARCHITECTURE](ARCHITECTURE.md),
-[ETHICS](ETHICS.md), [TROUBLESHOOTING](TROUBLESHOOTING.md).
+[AI_ENGINE](AI_ENGINE.md), [ETHICS](ETHICS.md), [TROUBLESHOOTING](TROUBLESHOOTING.md).

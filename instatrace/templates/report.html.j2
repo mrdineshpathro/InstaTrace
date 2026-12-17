@@ -460,6 +460,73 @@
   </section>
   {% endif %}
 
+  {% if data.ai %}
+  <section class="section card" id="ai-intelligence">
+    <h2>AI intelligence (local model)</h2>
+    <p class="snippet">
+      <span class="badge category">model</span>
+      <strong>{{ data.ai.model }}</strong>
+      <span class="badge {{ 'confirmed' if data.ai.status == 'completed' else 'probable' }}">{{ data.ai.status }}</span>
+      · {{ data.ai.item_count }} findings · {{ data.ai.source_count }} source URLs
+    </p>
+    <p class="snippet">AI output is an assistive lead, not proof. Every finding below
+      references its original collected source URL. No private or unavailable data is used.</p>
+    {% if data.ai.summary %}
+    <div class="comment-card">
+      <div class="text">{{ data.ai.summary }}</div>
+    </div>
+    {% endif %}
+    {% if data.ai.error %}
+    <div class="notice info"><span>ℹ</span><div><strong>AI warning.</strong> {{ data.ai.error }}</div></div>
+    {% endif %}
+    {% if data.ai.findings %}
+    <div class="comment-card">
+      <h3>Findings</h3>
+      <ul class="linklist">
+        {% for finding in data.ai.findings[:300] %}
+        <li class="small">
+          <a href="{{ finding.source_url }}" target="_blank" rel="noopener noreferrer" class="mono">{{ finding.source_url }}</a>
+          <span class="badge {{ finding.verification }}">{{ finding.verification }}</span>
+          <span class="badge category {{ finding.category }}">{{ finding.category }}</span>
+          <span class="badge">{{ (finding.confidence * 100)|round|int }}%</span>
+          {% if finding.false_positive %}<span class="badge unverified">possible false positive</span>{% endif %}
+          {% if finding.duplicate_of %}<span class="badge unverified">duplicate</span>{% endif %}
+          <div class="snippet">{{ finding.reason }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if data.ai.findings|length > 300 %}<p class="snippet">Showing 300 findings. See
+        <code>ai_findings.json</code> and <code>ai_report.md</code> in the results folder.</p>{% endif %}
+    </div>
+    {% endif %}
+    {% if data.ai.notes %}
+    <div class="comment-card">
+      <h3>Research notes</h3>
+      {% for note in data.ai.notes %}
+      <div class="comment-card">
+        <strong>{{ note.title }}</strong>
+        <div class="text">{{ note.body }}</div>
+        {% for source in note.source_urls %}
+        <div class="snippet"><a href="{{ source }}" target="_blank" rel="noopener noreferrer">{{ source }}</a></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if data.ai.queries %}
+    <div class="comment-card">
+      <h3>Natural-language questions</h3>
+      {% for query in data.ai.queries[:10] %}
+      <div class="snippet"><strong>Q:</strong> {{ query.question }}<br><strong>A:</strong> {{ query.answer }}</div>
+      {% for source in query.source_urls %}
+      <div class="snippet"><a href="{{ source }}" target="_blank" rel="noopener noreferrer">{{ source }}</a></div>
+      {% endfor %}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+
   {% if data.scan.notes %}
   <section class="section card">
     <h2>Scan notes</h2>

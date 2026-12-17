@@ -19,6 +19,7 @@ from . import (
     SUPPORT_URL,
     __version__,
 )
+from .ai.reporting import findings_json, render_ai_markdown
 from .config import AppConfig
 from .database import Database
 from .models import isoformat, utcnow
@@ -109,6 +110,7 @@ class ReportGenerator:
         public_comments = self._public_comments(urls, import_comments)
 
         notes = str(scan.get("notes") or "")
+        ai_analysis = self.db.latest_ai_analysis(scan_id)
         data: dict[str, Any] = {
             "tool": _tool_meta(),
             "generated_at": isoformat(utcnow()),
@@ -153,6 +155,7 @@ class ReportGenerator:
             "hashtags": hashtags,
             "import_comments": import_comments,
             "public_comments": public_comments,
+            "ai": ai_analysis,
             "is_demo": "synthetic" in notes.lower(),
             "disclaimer": DISCLAIMER,
         }
@@ -318,6 +321,37 @@ class ReportGenerator:
             written["scan_results.json"] = workspace.write_text(
                 "scan_results.json", self.render_json(data) + "\n"
             )
+        ai_data = data.get("ai")
+        if ai_data:
+            written["ai_report.md"] = workspace.write_text(
+                "ai_report.md", render_ai_markdown(self.db, scan_id, ai_data) + "\n"
+            )
+            written["ai_findings.json"] = workspace.write_text(
+                "ai_findings.json", findings_json(ai_data) + "\n"
+            )
+            if ai_data.get("notes"):
+                note_lines = [
+                    f"# Research notes — @{data['scan']['username']}",
+                    "",
+                    f"Generated with `{ai_data.get('model', 'local model')}`. "
+                    "Every note cites a saved source URL.",
+                    "",
+                ]
+                for note in ai_data["notes"]:
+                    note_lines.extend(
+                        [
+                            f"## {note.get('title') or 'Research note'}",
+                            "",
+                            str(note.get("body") or ""),
+                            "",
+                        ]
+                    )
+                    for source in note.get("source_urls") or []:
+                        note_lines.append(f"- Source: {source}")
+                    note_lines.append("")
+                written["research_notes.md"] = workspace.write_text(
+                    "research_notes.md", "\n".join(note_lines) + "\n"
+                )
         if "html" in selected:
             html = self.render_html(data)
             report_path = workspace.write_text("report.html", html)
@@ -336,6 +370,8 @@ class ReportGenerator:
             return self.render_json(data)
         if fmt == "html":
             return self.render_html(data)
+        if fmt in {"md", "markdown", "ai"}:
+            return render_ai_markdown(self.db, scan_id)
         if fmt == "txt":
             lines: list[str] = []
             for name, rows in (
@@ -355,7 +391,7 @@ class ReportGenerator:
                 lines.extend(links)
                 lines.append("")
             return "\n".join(lines)
-        raise ReportError(f"Unsupported export format '{fmt}'. Use csv, json, html or txt.")
+        raise ReportError(f"Unsupported export format '{fmt}'. Use csv, json, html, txt or md.")
 
 
 __all__ = [

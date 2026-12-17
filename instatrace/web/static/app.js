@@ -41,6 +41,12 @@ const state = {
   system: null,
   systemTimer: null,
   searchTimer: null,
+  ai: {
+    status: null,
+    analysis: null,
+    payload: null,
+    busy: false,
+  },
 };
 
 const TITLES = {
@@ -49,6 +55,8 @@ const TITLES = {
   history: ["Scan history", "Every local scan, with resume, cancel and download controls."],
   queries: ["Search queries", "The exact dorks executed for this scan and each provider's response."],
   comments: ["Comment records", "Authorized comment history and clearly labelled indexed snippets."],
+  ai: ["AI engine", "Local Ollama analysis, false-positive review, notes and natural-language questions."],
+  "ai-settings": ["AI models", "Model selection, context limits, CPU/GPU execution and memory controls."],
   settings: ["Settings", "Rate limits, providers, API keys and access control."],
   about: ["Version & updates", "Build information, system resources and release checks."],
 };
@@ -173,6 +181,14 @@ function setView(name) {
   $("#view-subtitle").textContent = subtitle;
   closeSidebar();
   if (name === "settings" && !state.settings) loadSettings();
+  if (name === "ai") {
+    loadAIStatus();
+    if (state.scanId) loadScanAI(state.scanId, true);
+  }
+  if (name === "ai-settings") {
+    loadAIStatus();
+    loadAISettings();
+  }
   if (name === "about") {
     loadVersion();
     loadSystem();
@@ -640,6 +656,7 @@ async function loadScan(scanId, options = {}) {
     state.results.scanId = scanId;
     state.results.page = 1;
     await fetchResults();
+    loadScanAI(scanId, true);
     if (view) setView("results");
   } catch (error) {
     if (!silent) {
@@ -723,16 +740,24 @@ function renderResults(data) {
     const sourceBlock = sources
       ? `<details class="sources"><summary>${num((row.sources || []).length)} source${(row.sources || []).length === 1 ? "" : "s"}</summary><div class="source-list">${sources}</div></details>`
       : "";
+    const ai = row.ai || {};
+    const aiFlags = [];
+    if (ai.category && ai.category !== row.category) aiFlags.push(`AI: ${ai.category}`);
+    if (ai.false_positive) aiFlags.push("AI false positive");
+    if (ai.duplicate_of) aiFlags.push("AI duplicate");
+    const aiBlock = aiFlags.length
+      ? `<div class="ai-flag-row">${aiFlags.map((flag) => `<span class="tag ai-tag">${esc(flag)}</span>`).join("")}</div>`
+      : "";
     return `<tr>
-      <td><span class="tag">${esc(row.category || "other")}</span></td>
+      <td><span class="tag">${esc(row.category || "other")}</span>${aiBlock}</td>
       <td>
         <a class="result-url" href="${esc(safeHref(row.url))}" target="_blank" rel="noopener noreferrer">${esc(row.url)}</a>
         ${row.title ? `<div class="result-title">${esc(row.title)}</div>` : ""}
         ${row.snippet ? `<div class="result-snippet">${esc(row.snippet)}</div>` : ""}
         ${sourceBlock}
       </td>
-      <td><span class="badge ${esc(row.verification || "unverified")}">${esc(row.verification || "unverified")}</span>
-        <div class="table-muted">${Math.round((Number(row.confidence) || 0) * 100)}% match</div></td>
+      <td><span class="badge ${esc((ai.verification || row.verification) || "unverified")}">${esc((ai.verification || row.verification) || "unverified")}</span>
+        <div class="table-muted">${Math.round((Number(ai.confidence ?? row.confidence) || 0) * 100)}% match</div></td>
       <td><span class="tag">${esc(row.module || "—")}</span></td>
       <td><span class="status-dot ${esc(row.status || "")}"></span>${esc(row.status || "unknown")}</td>
       <td class="table-muted">${fmtDate(row.first_seen || row.scan_seen_at)}</td>
@@ -1013,6 +1038,9 @@ async function loadVersion() {
       Imports: num(info.database.imports),
       "Web host": `${info.web.host}:${info.web.port}`,
       "Auth required": info.web.auth_required ? "yes" : "no",
+      "AI enabled": info.ai && info.ai.enabled ? "yes" : "no",
+      "AI model": (info.ai && info.ai.model) || "auto-select",
+      "AI context": info.ai ? `${info.ai.context_limit} tokens` : "—",
     };
     $("#about-meta").innerHTML = Object.entries(meta).map(([key, value]) => `<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join("");
     $("#feature-list").innerHTML = (info.features || []).map((feature) => `<li>${esc(feature)}</li>`).join("");
@@ -1096,6 +1124,397 @@ async function checkUpdates(force = true) {
   }
 }
 
+/* -------------------------------------------------------------------- AI */
+function aiModelOptions(models, selected, autoLabel = "") {
+  const items = (models || []).map((model) => {
+    const bits = [model.name];
+    if (model.size_hint) bits.push(model.size_hint);
+    if (model.quantization) bits.push(model.quantization);
+    return `<option value="${esc(model.name)}" ${model.name === selected ? "selected" : ""}>${esc(bits.join(" · "))}</option>`;
+  });
+  return (autoLabel ? `<option value="">${esc(autoLabel)}</option>` : "") + items.join("");
+}
+
+function setAISelects(status) {
+  const models = status.models || [];
+  const selected = status.model || "";
+  const analysisSelect = $("#ai-model-select");
+  const settingsSelect = $("#ai-settings-model");
+  if (analysisSelect) {
+    analysisSelect.innerHTML = aiModelOptions(models, selected, models.length ? "" : "No model detected");
+    if (selected) analysisSelect.value = selected;
+  }
+  if (settingsSelect && !settingsSelect.dataset.filled) {
+    settingsSelect.innerHTML = aiModelOptions(models, selected, "Auto-select recommended");
+    settingsSelect.value = selected;
+    settingsSelect.dataset.filled = "1";
+  }
+}
+
+function renderAIStatus() {
+  const status = state.ai.status;
+  if (!status) return;
+  const dot = $("#ai-nav-dot");
+  dot.classList.remove("online", "offline");
+  dot.classList.add(status.available ? "online" : "offline");
+  dot.title = status.available ? "Ollama reachable" : "Ollama unavailable";
+
+  const pill = $("#ai-status-pill");
+  pill.textContent = !status.enabled ? "DISABLED" : (status.available ? "ONLINE" : "OFFLINE");
+  pill.className = `pill ${!status.enabled ? "pill-idle" : (status.available ? "pill-completed" : "pill-red")}`;
+  $("#ai-engine-label").textContent = !status.enabled
+    ? "Disabled in AI settings"
+    : (status.available ? `Ollama ready · ${status.latency_ms} ms` : "Ollama not reachable");
+  $("#ai-endpoint").textContent = status.base_url || "—";
+  $("#ai-model-count").textContent = num((status.models || []).length);
+  $("#ai-loaded-count").textContent = num((status.loaded_models || []).length);
+  setAISelects(status);
+
+  const warning = $("#ai-warning");
+  if (!status.enabled) {
+    warning.classList.remove("hidden", "error");
+    warning.innerHTML = "<b>AI processing is disabled.</b> Enable it in AI settings to analyse saved evidence.";
+  } else if (!status.available) {
+    warning.classList.remove("hidden", "error");
+    warning.innerHTML = `<b>Ollama is unavailable.</b> ${esc(status.error || "Start Ollama and refresh.")}`;
+  } else if (!(status.models || []).length) {
+    warning.classList.remove("hidden", "error");
+    warning.innerHTML = "<b>No models installed.</b> Run <span class=\"mono\">ollama pull qwen2.5:3b</span> in a terminal, then refresh.";
+  } else {
+    warning.classList.add("hidden");
+  }
+
+  const canRun = Boolean(status.enabled && status.available && (status.models || []).length && state.scanId);
+  $("#ai-analyze-btn").disabled = !canRun;
+  $("#ai-dorks-btn").disabled = !(status.enabled && status.available && (status.models || []).length && state.scanId);
+  $("#ai-unload-btn").disabled = !(status.available && ((status.loaded_models || []).length || status.model));
+  if (state.ai.payload) renderAIAnalysis(state.ai.payload);
+}
+
+async function loadAIStatus() {
+  try {
+    const status = await api("/api/ai/status");
+    state.ai.status = status;
+    renderAIStatus();
+    if (!$("#ai-model-list").dataset.filled) renderAIModelList();
+    return status;
+  } catch (error) {
+    const warning = $("#ai-warning");
+    if (warning) {
+      warning.classList.remove("hidden", "error");
+      warning.innerHTML = `<b>Could not check Ollama.</b> ${esc(error.message)}`;
+    }
+    return null;
+  }
+}
+
+function renderAIModelList() {
+  const status = state.ai.status;
+  const box = $("#ai-model-list");
+  if (!box || !status) return;
+  box.dataset.filled = "1";
+  $("#ai-settings-count").textContent = num((status.models || []).length);
+  if (!(status.models || []).length) {
+    box.innerHTML = `<p class="empty">${status.available ? "No models installed. Try <span class=\"mono\">ollama pull qwen2.5:3b</span>." : "Ollama is not reachable."}</p>`;
+    return;
+  }
+  box.innerHTML = status.models.map((model) => {
+    const flags = [];
+    if (model.loaded) flags.push('<span class="badge confirmed">loaded</span>');
+    if (model.recommended) flags.push('<span class="badge probable">recommended</span>');
+    if (!model.gpu_friendly) flags.push('<span class="badge unverified">large for 4 GB</span>');
+    const meta = [model.size_hint, model.quantization, model.parameter_size, model.family].filter(Boolean).map(esc).join(" · ");
+    return `<div class="ai-model-row">
+      <div><div class="name">${esc(model.name)}</div><div class="meta">${meta || "local model"}</div></div>
+      <div class="flags">${flags.join("") || '<span class="badge unverified">installed</span>'}</div>
+    </div>`;
+  }).join("");
+}
+
+async function chooseAIModel(model) {
+  if (!model) return;
+  try {
+    const data = await api("/api/ai/model", { method: "POST", body: JSON.stringify({ model }) });
+    toast(`Default AI model set to ${data.model}`, "success");
+    await loadAIStatus();
+    await loadAISettings();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+function renderAIAnalysis(payload) {
+  if (!payload) return;
+  const analysis = payload.analysis;
+  const scanId = payload.scan_id || state.scanId;
+  $("#ai-scan-pill").textContent = scanId ? `SCAN #${scanId}` : "SCAN —";
+  const reportLink = $("#ai-report-link");
+  if (analysis && scanId) {
+    reportLink.href = `/api/scans/${scanId}/ai/report`;
+    reportLink.classList.remove("disabled");
+    reportLink.setAttribute("download", "");
+  } else {
+    reportLink.href = "#";
+    reportLink.classList.add("disabled");
+  }
+  if (!analysis) {
+    $("#ai-summary-meta").textContent = "No AI analysis yet.";
+    $("#ai-summary").innerHTML = '<p class="empty">Select a scan, then run a local AI analysis. AI never runs automatically.</p>';
+    $("#ai-analysis-notes").innerHTML = "";
+    $("#ai-notes").innerHTML = '<p class="empty">Notes appear after analysis.</p>';
+    $("#ai-findings-count").textContent = "0 findings";
+    $("#ai-findings-body").innerHTML = '<tr><td colspan="5"><p class="empty">No AI findings yet.</p></td></tr>';
+    renderAIQueries(payload.queries || []);
+    renderAIDorks(payload.dorks || []);
+    return;
+  }
+  $("#ai-summary-meta").textContent = `${analysis.model || "local model"} · ${analysis.status || "unknown"} · ${analysis.item_count || 0} findings`;
+  const summary = esc(analysis.summary || "No summary was generated.");
+  const warning = analysis.error ? `<div class="alert info">${esc(analysis.error)}</div>` : "";
+  $("#ai-summary").innerHTML = `<p>${summary}</p>${warning}`;
+  $("#ai-analysis-notes").innerHTML = analysis.status === "partial"
+    ? '<div class="note">Partial analysis: some batches failed. Existing findings are kept; retry when the model is responsive.</div>'
+    : "";
+  renderAINotes(analysis.notes || []);
+  renderAIFindings(analysis.findings || []);
+  renderAIQueries(payload.queries || analysis.queries || []);
+  renderAIDorks(payload.dorks || []);
+}
+
+function renderAINotes(notes) {
+  const box = $("#ai-notes");
+  if (!notes.length) {
+    box.innerHTML = '<p class="empty">No research notes were generated for this scan.</p>';
+    return;
+  }
+  box.innerHTML = notes.map((note) => {
+    const sources = (note.source_urls || []).map((url) => `<a href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`).join("");
+    return `<div class="ai-note"><h4>${esc(note.title || "Research note")}</h4>
+      <p>${esc(note.body || "")}</p>
+      ${sources ? `<div class="ai-source-links">${sources}</div>` : ""}</div>`;
+  }).join("");
+}
+
+function renderAIFindings(findings) {
+  const body = $("#ai-findings-body");
+  $("#ai-findings-count").textContent = `${num(findings.length)} finding${findings.length === 1 ? "" : "s"}`;
+  if (!findings.length) {
+    body.innerHTML = '<tr><td colspan="5"><p class="empty">No AI findings were produced.</p></td></tr>';
+    return;
+  }
+  body.innerHTML = findings.map((finding) => {
+    const source = finding.source_url || finding.url || "";
+    const signals = [];
+    if (finding.false_positive) signals.push('<span class="badge unverified">false positive</span>');
+    if (finding.duplicate_of) signals.push('<span class="badge probable">duplicate</span>');
+    if (finding.original_category && finding.original_category !== finding.category) {
+      signals.push(`<span class="tag">base: ${esc(finding.original_category)}</span>`);
+    }
+    const confidence = Math.round((Number(finding.confidence) || 0) * 100);
+    return `<tr>
+      <td class="source-cell"><a class="result-url" href="${esc(safeHref(source))}" target="_blank" rel="noopener noreferrer">${esc(source)}</a>
+        ${finding.duplicate_of ? `<div class="table-muted">Duplicate of <a href="${esc(safeHref(finding.duplicate_of))}" target="_blank" rel="noopener noreferrer">${esc(finding.duplicate_of)}</a></div>` : ""}</td>
+      <td><span class="tag">${esc(finding.category || "other")}</span></td>
+      <td><span class="badge ${esc(finding.verification || "unverified")}">${esc(finding.verification || "unverified")}</span>
+        <div class="table-muted">${confidence}%</div></td>
+      <td><div class="ai-flag-row">${signals.join("") || '<span class="tag">clear</span>'}</div></td>
+      <td>${esc(finding.reason || "")}<div class="table-muted">${esc(finding.model || "")}</div></td>
+    </tr>`;
+  }).join("");
+}
+
+function renderAIQueries(queries) {
+  const box = $("#ai-query-history");
+  if (!box) return;
+  if (!queries.length) {
+    box.innerHTML = '<p class="empty">No questions asked yet.</p>';
+    return;
+  }
+  box.innerHTML = queries.map((query) => {
+    const sources = (query.source_urls || []).map((url) => `<a href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`).join("");
+    return `<div class="ai-q-item"><h4>Q: ${esc(query.question || "")}</h4>
+      <p>${esc(query.answer || "")}</p>
+      <div class="table-muted">${esc(query.model || "")} · ${esc(query.confidence || "low")} confidence${query.error ? ` · ${esc(query.error)}` : ""}</div>
+      ${sources ? `<div class="ai-source-links">${sources}</div>` : ""}</div>`;
+  }).join("");
+}
+
+function renderAIDorks(dorks) {
+  const box = $("#ai-dorks");
+  if (!dorks.length) {
+    box.innerHTML = '<p class="empty">No AI dork suggestions yet. Select a scan and generate them.</p>';
+    return;
+  }
+  box.innerHTML = dorks.map((dork) => {
+    const query = dork.query || "";
+    const url = `https://duckduckgo.com/?q=${encodeURIComponent(query)}`;
+    return `<div class="ai-dork-item"><span class="mono">${esc(query)}</span>
+      ${dork.rationale ? `<span class="table-muted">${esc(dork.rationale)}</span>` : ""}
+      <a href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">Test on DuckDuckGo →</a></div>`;
+  }).join("");
+}
+
+async function loadScanAI(scanId, silent = false) {
+  if (!scanId) return;
+  try {
+    const payload = await api(`/api/scans/${scanId}/ai`);
+    state.ai.payload = payload;
+    renderAIAnalysis(payload);
+    return payload;
+  } catch (error) {
+    if (!silent) toast(error.message, "error");
+    return null;
+  }
+}
+
+async function runAIAnalysis() {
+  if (!state.scanId) { toast("Open a scan first", "error"); return; }
+  const model = $("#ai-model-select").value || null;
+  const button = $("#ai-analyze-btn");
+  setBusy(button, true, "Analyzing locally…");
+  try {
+    const payload = await api(`/api/scans/${state.scanId}/ai/analyze`, {
+      method: "POST",
+      body: JSON.stringify({ model, force: true, tasks: ["classify", "summary", "notes"] }),
+    });
+    state.ai.payload = payload;
+    renderAIAnalysis(payload);
+    toast("Local AI analysis complete", "success");
+    await loadAIStatus();
+  } catch (error) {
+    showAlert(error.message, "error");
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function askAI(event) {
+  event.preventDefault();
+  if (!state.scanId) { toast("Open a scan first", "error"); return; }
+  const input = $("#ai-question");
+  const question = input.value.trim();
+  if (question.length < 3) { toast("Ask a longer question", "error"); return; }
+  const button = $("#ai-ask-btn");
+  setBusy(button, true, "Thinking locally…");
+  try {
+    const payload = await api(`/api/scans/${state.scanId}/ai/ask`, {
+      method: "POST",
+      body: JSON.stringify({ question, model: $("#ai-model-select").value || null }),
+    });
+    const answer = payload.query || {};
+    const box = $("#ai-answer");
+    box.classList.remove("hidden");
+    const sources = (answer.source_urls || []).map((url) => `<a href="${esc(safeHref(url))}" target="_blank" rel="noopener noreferrer">${esc(url)}</a>`).join("");
+    box.innerHTML = `<span class="badge probable">LOCAL AI</span>
+      <span class="badge ${answer.error ? "unverified" : "confirmed"}">${esc(answer.confidence || "low")} confidence</span>
+      <div>${esc(answer.answer || "")}</div>
+      ${answer.error ? `<div class="table-muted">${esc(answer.error)}</div>` : ""}
+      ${sources ? `<div class="ai-source-links">${sources}</div>` : ""}`;
+    state.ai.payload = payload;
+    renderAIQueries(payload.queries || (payload.analysis && payload.analysis.queries) || []);
+    input.value = "";
+  } catch (error) {
+    showAlert(error.message, "error");
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function suggestAIDorks() {
+  if (!state.scanId) { toast("Open a scan first", "error"); return; }
+  const button = $("#ai-dorks-btn");
+  setBusy(button, true, "Generating…");
+  try {
+    const result = await api(`/api/scans/${state.scanId}/ai/dorks`, {
+      method: "POST",
+      body: JSON.stringify({ model: $("#ai-model-select").value || null }),
+    });
+    renderAIDorks(result.dorks || []);
+    toast(`Generated ${(result.dorks || []).length} dork suggestions`, "success");
+  } catch (error) {
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
+async function unloadAIModel() {
+  const model = ($("#ai-model-select").value || (state.ai.status && state.ai.status.model) || "");
+  if (!model) { toast("No model selected", "error"); return; }
+  try {
+    await api("/api/ai/unload", { method: "POST", body: JSON.stringify({ model }) });
+    toast(`Unloaded ${model} from memory`, "success");
+    await loadAIStatus();
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function loadAISettings() {
+  try {
+    const settings = await api("/api/settings");
+    state.settings = settings;
+    $("#ai-settings-path").textContent = settings.paths.config;
+    const ai = settings.ai || {};
+    $("#ai-enabled").checked = Boolean(ai.enabled);
+    $("#ai-base-url").value = ai.base_url || "";
+    $("#ai-timeout").value = ai.timeout || 120;
+    $("#ai-keep-alive").value = ai.keep_alive || "2m";
+    $("#ai-context-limit").value = ai.context_limit || 4096;
+    $("#ai-max-output").value = ai.max_output_tokens || 700;
+    $("#ai-evidence-chars").value = ai.max_evidence_chars || 10000;
+    $("#ai-batch-size").value = ai.batch_size || 8;
+    $("#ai-num-gpu").value = ai.num_gpu ?? -1;
+    $("#ai-num-thread").value = ai.num_thread || 0;
+    $("#ai-temperature").value = ai.temperature ?? 0;
+    $("#ai-retries").value = ai.max_retries ?? 1;
+    const select = $("#ai-settings-model");
+    select.dataset.filled = "";
+    setAISelects(state.ai.status || { models: [], model: ai.model || "" });
+    select.value = ai.model || (state.ai.status && state.ai.status.recommended_model) || "";
+  } catch (error) {
+    toast(error.message, "error");
+  }
+}
+
+async function saveAISettings(event) {
+  event.preventDefault();
+  const ai = {
+    enabled: $("#ai-enabled").checked,
+    base_url: $("#ai-base-url").value.trim(),
+    model: $("#ai-settings-model").value,
+    timeout: Number($("#ai-timeout").value),
+    keep_alive: $("#ai-keep-alive").value.trim() || "2m",
+    context_limit: Number($("#ai-context-limit").value),
+    max_output_tokens: Number($("#ai-max-output").value),
+    max_evidence_chars: Number($("#ai-evidence-chars").value),
+    batch_size: Number($("#ai-batch-size").value),
+    num_gpu: Number($("#ai-num-gpu").value),
+    num_thread: Number($("#ai-num-thread").value),
+    temperature: Number($("#ai-temperature").value),
+    max_retries: Number($("#ai-retries").value),
+  };
+  const button = $("#ai-settings-save");
+  setBusy(button, true, "Saving…");
+  try {
+    const data = await api("/api/settings", { method: "PUT", body: JSON.stringify({ ai }) });
+    state.settings = data.settings;
+    const message = $("#ai-settings-message");
+    message.classList.remove("hidden", "error");
+    message.innerHTML = `<b>Saved.</b> ${data.changed.length} AI setting${data.changed.length === 1 ? "" : "s"} updated.`;
+    toast("AI settings saved", "success");
+    $("#ai-model-list").dataset.filled = "";
+    await loadAIStatus();
+  } catch (error) {
+    showAlert(error.message, "error");
+    toast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
 /* ------------------------------------------------------------------- boot */
 async function bootstrap() {
   try {
@@ -1131,6 +1550,7 @@ async function bootstrap() {
     }
     loadSystem();
     loadVersion();
+    loadAIStatus();
   } catch (error) {
     showAlert(`Dashboard could not initialise: ${error.message}`, "error");
   }
@@ -1148,6 +1568,22 @@ function bindEvents() {
   $("#import-form").addEventListener("submit", submitImport);
   $("#settings-form").addEventListener("submit", saveSettings);
   $("#dorks-btn").addEventListener("click", previewDorks);
+  $("#ai-refresh").addEventListener("click", async () => {
+    $("#ai-model-list").dataset.filled = "";
+    await loadAIStatus();
+    if (state.scanId) await loadScanAI(state.scanId, true);
+  });
+  $("#ai-analyze-btn").addEventListener("click", runAIAnalysis);
+  $("#ai-unload-btn").addEventListener("click", unloadAIModel);
+  $("#ai-dorks-btn").addEventListener("click", suggestAIDorks);
+  $("#ai-ask-form").addEventListener("submit", askAI);
+  $("#ai-settings-form").addEventListener("submit", saveAISettings);
+  $("#ai-settings-refresh").addEventListener("click", async () => {
+    $("#ai-model-list").dataset.filled = "";
+    await loadAIStatus();
+  });
+  $("#ai-settings-unload").addEventListener("click", unloadAIModel);
+  $("#ai-model-select").addEventListener("change", (event) => chooseAIModel(event.target.value));
   $("#modules-all").addEventListener("click", () => {
     const boxes = $$("#module-chips input[type=checkbox]");
     const allChecked = boxes.every((box) => box.checked);

@@ -24,6 +24,7 @@ from . import (
     __version__,
     ui,
 )
+from .ai import AIAnalyzer, AIError, render_ai_markdown
 from .config import (
     DEPTHS,
     AppConfig,
@@ -66,6 +67,13 @@ app = typer.Typer(
 
 console = Console()
 err_console = Console(stderr=True)
+
+ai_app = typer.Typer(
+    name="ai",
+    help="Optional local Ollama engine: status, analysis, questions and source-cited reports.",
+    rich_markup_mode="rich",
+)
+app.add_typer(ai_app, name="ai")
 
 
 # --------------------------------------------------------------------- utils
@@ -679,6 +687,181 @@ def extract_command(
         console.print(f"  [green]✓[/] {files.get('report.html')}")
 
 
+@ai_app.command("status")
+def ai_status_command(
+    config_path: Path | None = typer.Option(None, "--config", help="Config file path."),
+    json_output: bool = typer.Option(False, "--json", help="Print raw JSON."),
+) -> None:
+    """Detect Ollama and list installed/loaded models without loading one."""
+    config = _resolve_config(config_path)
+    status = AIAnalyzer(config).status()
+    if json_output:
+        console.print_json(json.dumps(status))
+        return
+    state = "online" if status["available"] else "offline"
+    console.print(
+        f"[bold cyan]{APP_NAME} AI engine[/] · {state} · "
+        f"[dim]{status['base_url']}[/]"
+    )
+    if status.get("error"):
+        ui.warning(console, status["error"])
+    if not status["enabled"]:
+        ui.warning(console, "AI processing is disabled in [ai].enabled.")
+    models = status.get("models") or []
+    if not models:
+        console.print(
+            "  [yellow]No models installed.[/] Run [bold]ollama pull qwen2.5:3b[/] "
+            "(about 2 GB quantized)."
+        )
+    else:
+        table = Table(box=box.SIMPLE, show_header=True, header_style="bold cyan")
+        table.add_column("MODEL")
+        table.add_column("SIZE", justify="right")
+        table.add_column("QUANT")
+        table.add_column("STATE")
+        table.add_column("RECOMMENDATION")
+        for model in models:
+            table.add_row(
+                model["name"],
+                model.get("size_hint") or "—",
+                model.get("quantization") or "—",
+                "loaded" if model.get("loaded") else "idle",
+                model.get("recommendation") or ("fits 4 GB" if model.get("gpu_friendly") else "large for 4 GB"),
+            )
+        console.print(table)
+    console.print(
+        f"[dim]Default model: {status.get('model') or 'auto'} · "
+        f"context {status.get('context_limit')} tokens · keep_alive {status.get('keep_alive')}[/]"
+    )
+
+
+@ai_app.command("models")
+def ai_models_command(
+    config_path: Path | None = typer.Option(None, "--config", help="Config file path."),
+) -> None:
+    """List installed Ollama models."""
+    ai_status_command(config_path=config_path, json_output=False)
+
+
+@ai_app.command("analyze")
+def ai_analyze_command(
+    scan_id: int = typer.Argument(..., help="Existing scan ID to analyse offline."),
+    model: str | None = typer.Option(None, "--model", "-m", help="Installed Ollama model."),
+    force: bool = typer.Option(False, "--force", help="Re-run even when a cached analysis exists."),
+    config_path: Path | None = typer.Option(None, "--config"),
+    db_path: Path | None = typer.Option(None, "--db"),
+) -> None:
+    """Analyse saved results offline and refresh the source-cited reports."""
+    config = _resolve_config(config_path, db_path=db_path)
+    if not config.ai_enabled:
+        _fail("AI processing is disabled. Set ai.enabled = true in the config.")
+    with Database(config.database()) as db:
+        if db.get_scan(scan_id) is None:
+            _fail(f"Scan #{scan_id} does not exist.", code=2)
+        try:
+            analysis = AIAnalyzer(config, db).analyze(scan_id, model=model, force=force)
+        except AIError as exc:
+            _fail(str(exc))
+        console.print(
+            f"[bold green]AI analysis complete[/] · model {analysis.get('model')} · "
+            f"{analysis.get('item_count', 0)} findings · {analysis.get('status')}"
+        )
+        if analysis.get("summary"):
+            console.print(Panel(analysis["summary"], title="Scan summary", border_style="cyan"))
+        for note in analysis.get("notes") or []:
+            console.print(Panel(note.get("body", ""), title=note.get("title") or "Research note"))
+            for source in note.get("source_urls") or []:
+                console.print(f"  [dim]source:[/] {source}")
+        try:
+            files = regenerate(config, db, scan_id, formats=["html"])
+        except ReportError as exc:
+            ui.warning(console, f"Report refresh failed: {exc}")
+        else:
+            if files.get("ai_report.md"):
+                ui.success(console, f"Source-cited AI report: {files['ai_report.md']}")
+            if files.get("report.html"):
+                ui.success(console, f"HTML report refreshed: {files['report.html']}")
+
+
+@ai_app.command("ask")
+def ai_ask_command(
+    scan_id: int = typer.Argument(..., help="Existing scan ID."),
+    question: str = typer.Argument(..., help="Question about the saved results."),
+    model: str | None = typer.Option(None, "--model", "-m"),
+    config_path: Path | None = typer.Option(None, "--config"),
+    db_path: Path | None = typer.Option(None, "--db"),
+) -> None:
+    """Ask a natural-language question about saved local results."""
+    config = _resolve_config(config_path, db_path=db_path)
+    with Database(config.database()) as db:
+        try:
+            answer = AIAnalyzer(config, db).ask(scan_id, question, model=model)
+        except AIError as exc:
+            _fail(str(exc))
+        console.print(Panel(answer["answer"], title=f"Local AI · {answer['model']}", border_style="cyan"))
+        if answer.get("error"):
+            ui.warning(console, answer["error"])
+        for source in answer.get("source_urls") or []:
+            console.print(f"  [dim]source:[/] {source}")
+
+
+@ai_app.command("dorks")
+def ai_dorks_command(
+    username: str = typer.Argument(..., help="Instagram username."),
+    scan_id: int | None = typer.Option(None, "--scan-id", help="Exclude dorks already used by a scan."),
+    model: str | None = typer.Option(None, "--model", "-m"),
+    config_path: Path | None = typer.Option(None, "--config"),
+    db_path: Path | None = typer.Option(None, "--db"),
+) -> None:
+    """Generate public-content dork suggestions."""
+    target = _ensure_username(console, username, prompt=False)
+    config = _resolve_config(config_path, db_path=db_path)
+    with Database(config.database()) as db:
+        try:
+            result = AIAnalyzer(config, db).suggest_dorks(target, scan_id=scan_id, model=model)
+        except AIError as exc:
+            _fail(str(exc))
+        for item in result.get("dorks") or []:
+            console.print(f"  [cyan]{item['query']}[/]")
+            if item.get("rationale"):
+                console.print(f"    [dim]{item['rationale']}[/]")
+
+
+@ai_app.command("report")
+def ai_report_command(
+    scan_id: int = typer.Argument(..., help="Existing scan ID."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Write Markdown to a file."),
+    config_path: Path | None = typer.Option(None, "--config"),
+    db_path: Path | None = typer.Option(None, "--db"),
+) -> None:
+    """Print or save the source-cited AI Markdown report."""
+    config = _resolve_config(config_path, db_path=db_path)
+    with Database(config.database()) as db:
+        if db.get_scan(scan_id) is None:
+            _fail(f"Scan #{scan_id} does not exist.", code=2)
+        text = render_ai_markdown(db, scan_id, db.latest_ai_analysis(scan_id))
+    if output:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(text + "\n", encoding="utf-8")
+        ui.success(console, f"Wrote {output}")
+    else:
+        console.print(text)
+
+
+@ai_app.command("unload")
+def ai_unload_command(
+    model: str | None = typer.Option(None, "--model", "-m"),
+    config_path: Path | None = typer.Option(None, "--config"),
+) -> None:
+    """Ask Ollama to unload the model and free RAM/VRAM."""
+    config = _resolve_config(config_path)
+    try:
+        result = AIAnalyzer(config).unload(model)
+    except AIError as exc:
+        _fail(str(exc))
+    ui.success(console, f"Unloaded {result.get('model')}")
+
+
 @app.command("web")
 def web_command(
     host: str | None = typer.Option(
@@ -841,7 +1024,7 @@ def _launch_web(console_: Console, config: AppConfig) -> None:
 
 # --------------------------------------------------------- interactive menu
 def _interactive_menu(console_: Console) -> None:
-    """Interactive menu loop; options 1–12 match v1, option 13 opens the web UI."""
+    """Interactive menu loop; options 1–12 match v1, 13 opens the web UI, 14 runs local AI."""
     config = _resolve_config()
     actions: dict[str, Callable[[Console], None]] = {
         "profile": lambda c: _interactive_scan(c, config, ["profile"]),
@@ -856,6 +1039,7 @@ def _interactive_menu(console_: Console) -> None:
         "all": lambda c: _interactive_scan(c, config, ["all"], offer_imports=True),
         "reports": lambda c: _interactive_reports(c, config),
         "web": lambda c: _launch_web(c, config),
+        "ai": lambda c: _interactive_ai(c, config),
     }
     mapping = {key: action for key, action, _label in ui.MENU_OPTIONS}
     while True:
@@ -1089,6 +1273,103 @@ def _interactive_urls(console_: Console, config: AppConfig) -> None:
         files = regenerate(cfg, db, int(scan["id"]), formats=["html"])
         ui.render_url_table(console_, db.urls_for_scan(int(scan["id"]), target), limit=20)
         ui.success(console_, f"Report refreshed: {files.get('report.html')}")
+
+
+def _interactive_ai(console_: Console, config: AppConfig) -> None:
+    """Analyse one saved scan with the optional local Ollama engine."""
+    if not config.ai_enabled:
+        ui.warning(console_, "AI processing is disabled. Enable [ai].enabled first.")
+        return
+    with Database(config.database()) as db:
+        rows = db.list_scans(limit=15)
+        if not rows:
+            ui.warning(console_, "No saved scans yet. Run a scan first, then analyse it offline.")
+            return
+        enriched: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["url_count"] = db.count_urls(int(row["id"]), str(row["username"])).get("total", 0)
+            enriched.append(item)
+        ui.render_history(console_, enriched)
+        raw = Prompt.ask(
+            "[bold cyan]Scan ID to analyse[/] [dim](default: newest)[/]",
+            default=str(rows[0]["id"]),
+            console=console_,
+            show_default=True,
+        ).strip()
+        try:
+            scan_id = int(raw)
+        except ValueError:
+            ui.error(console_, "Scan ID must be a number.")
+            return
+        if db.get_scan(scan_id) is None:
+            ui.error(console_, f"Scan #{scan_id} does not exist.")
+            return
+        analyzer = AIAnalyzer(config, db)
+        status = analyzer.status()
+        if not status.get("available"):
+            ui.error(console_, status.get("error") or "Ollama is not reachable.")
+            ui.tip(console_, "Start it with `ollama serve`, then pull a model: `ollama pull qwen2.5:3b`.")
+            return
+        if not status.get("models"):
+            ui.warning(console_, "Ollama is running but has no models installed.")
+            ui.tip(console_, "Run: ollama pull qwen2.5:3b  (about 2 GB, quantized)")
+            return
+        names = ", ".join(str(item.get("name")) for item in status["models"][:6])
+        ui.info(console_, f"Local models: {names}")
+        ui.info(console_, f"Selected model: {status.get('model') or 'auto'}")
+        force = ui.confirm(console_, "Re-run even if a cached analysis exists?", default=False)
+        try:
+            analysis = analyzer.analyze(scan_id, force=force)
+        except AIError as exc:
+            ui.error(console_, str(exc))
+            return
+        state = "cached" if analysis.get("cached") else analysis.get("status")
+        ui.success(
+            console_,
+            f"AI analysis {state} · {analysis.get('item_count', 0)} findings · "
+            f"{analysis.get('source_count', 0)} source URLs",
+        )
+        if analysis.get("summary"):
+            console_.print(Panel(analysis["summary"], title="Scan summary", border_style="cyan"))
+        findings = analysis.get("findings") or []
+        if findings:
+            table = Table(box=box.SIMPLE, show_header=True, header_style="bold cyan")
+            table.add_column("CATEGORY")
+            table.add_column("CHECK")
+            table.add_column("CONF", justify="right")
+            table.add_column("SOURCE", overflow="fold")
+            for finding in findings[:15]:
+                flags = []
+                if finding.get("false_positive"):
+                    flags.append("false positive")
+                if finding.get("duplicate_of"):
+                    flags.append("duplicate")
+                check = str(finding.get("verification") or "unverified")
+                if flags:
+                    check += f" ({', '.join(flags)})"
+                table.add_row(
+                    str(finding.get("category") or "other"),
+                    check,
+                    f"{float(finding.get('confidence') or 0) * 100:.0f}%",
+                    str(finding.get("source_url") or ""),
+                )
+            console_.print(table)
+            if len(findings) > 15:
+                ui.tip(console_, f"{len(findings) - 15} more findings are in the AI report.")
+        for note in analysis.get("notes") or []:
+            console_.print(Panel(note.get("body", ""), title=note.get("title") or "Research note"))
+            for source in note.get("source_urls") or []:
+                console_.print(f"  [dim]source:[/] {source}")
+        try:
+            files = regenerate(config, db, scan_id, formats=["html"])
+        except ReportError as exc:
+            ui.warning(console_, f"Report refresh failed: {exc}")
+        else:
+            if files.get("ai_report.md"):
+                ui.success(console_, f"Source-cited AI report: {files['ai_report.md']}")
+            if files.get("report.html"):
+                ui.success(console_, f"HTML report refreshed: {files['report.html']}")
 
 
 def _interactive_reports(console_: Console, config: AppConfig) -> None:

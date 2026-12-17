@@ -4,16 +4,17 @@
 
 ### See only what the public can see.
 
-**A local-first public Instagram intelligence toolkit — CLI + live web dashboard.**
+**A local-first public Instagram intelligence toolkit — CLI + live dashboard + optional local AI.**
 
-[![Version](https://img.shields.io/badge/version-2.0.0-22d3ee?style=flat-square)](https://github.com/mrdineshpathro/InstaTrace/releases)
+[![Version](https://img.shields.io/badge/version-3.0.0-22d3ee?style=flat-square)](https://github.com/mrdineshpathro/InstaTrace/releases)
+[![Ollama](https://img.shields.io/badge/Ollama-local%20AI-8b5cf6?style=flat-square)](docs/AI_ENGINE.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/tests-211%20passed-brightgreen?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-226%20passed-brightgreen?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Kali%20%7C%20Termux-ready-8b5cf6?style=flat-square)](docs/TROUBLESHOOTING.md)
 
-[🚀 Quick start](#quick-start) · [🌐 Web dashboard](#the-live-web-dashboard) · [📖 Usage guide](docs/USAGE.md) · [🔌 API map](#web-api-map) · [🛡️ Security](SECURITY.md) · [💖 Support](https://buymeacoffee.com/mrdineshpathro)
+[🚀 Quick start](#quick-start) · [🌐 Web dashboard](#the-live-web-dashboard) · [🧠 Local AI](#local-ai-engine) · [📖 Usage guide](docs/USAGE.md) · [🔌 API map](#web-api-map) · [🛡️ Security](SECURITY.md) · [💖 Support](https://buymeacoffee.com/mrdineshpathro)
 
 </div>
 
@@ -25,10 +26,12 @@
 > result in SQLite plus a self-contained HTML report, CSV, JSON and plain-text
 > link lists.
 >
-> **Version 2.0** adds a **live local dashboard** at `http://127.0.0.1:8080`
-> with WebSocket progress, pause/resume/cancel, an evidence browser, authorized
-> import upload, settings, system monitoring and update checks — all on top of
-> the same scanner, database and reports. Nothing from v1 was removed.
+> **Version 3.0** adds an **optional local AI intelligence engine** powered by
+> Ollama: result classification, false-positive and duplicate review, scan
+> summaries, research notes, source-cited reports, natural-language questions and
+> dork suggestions. It reads only results already saved in SQLite, never calls a
+> cloud AI and never starts a model in the background. The v2 live dashboard and
+> every v1 CLI workflow remain intact.
 
 <table>
 <tr>
@@ -63,7 +66,7 @@
 
 <div align="center">
 
-**v2.0.0** · Developer **[Dinesh Pathro](https://github.com/mrdineshpathro)** · [GitHub](https://github.com/mrdineshpathro) · [Instagram](https://www.instagram.com/mr_dineshpatro) · [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
+**v3.0.0** · Developer **[Dinesh Pathro](https://github.com/mrdineshpathro)** · [GitHub](https://github.com/mrdineshpathro) · [Instagram](https://www.instagram.com/mr_dineshpatro) · [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
 
 </div>
 
@@ -73,31 +76,33 @@
 > never solves or evades a CAPTCHA. You are responsible for authorization,
 > legality and minimization.
 
-<a id="whats-new-in-20"></a>
+<a id="whats-new-in-30"></a>
 
-## ✨ What's new in 2.0
+## ✨ What's new in 3.0
 
 | | Upgrade | What it means |
 | --- | --- | --- |
-| 🌐 | **Live web dashboard** | FastAPI UI at `127.0.0.1:8080`, responsive dark/light themes, zero CDN assets |
-| ⚡ | **Real-time progress** | WebSocket events for stages, queries, URLs, reports and terminal state, with polling fallback |
-| ⏯️ | **Scan control** | Pause, resume and cancel background scans; paused work is persisted and resumable |
-| 🔎 | **Evidence browser** | Search, facets, sorting, pagination, clickable sources, confidence badges and duplicate metrics |
-| 📥 | **Downloads** | Individual artifacts, complete ZIP bundles, and HTML/JSON/CSV/TXT exports |
-| 📤 | **Authorized imports** | Upload your own `.zip`/`.json`/`.html` export through the browser |
-| ⚙️ | **Operations** | Settings editor, API-key masking, `/proc` system monitor, version page and update check |
-| 🔐 | **Remote access control** | Localhost by default; non-loopback binds require a generated token |
+| 🧠 | **Local AI engine** | Optional Ollama analyst for saved results; no cloud AI, no API key, no background inference |
+| 🔎 | **Result intelligence** | AI category, verification assistance, confidence, false-positive and duplicate review for every evidence row |
+| 🧾 | **Grounded summaries** | Scan summaries and research notes built only from local evidence, with a source URL on every finding |
+| 💬 | **Ask your evidence** | Natural-language questions over a scan's SQLite records, with validated citations |
+| 📄 | **Source-cited reports** | `ai_report.md`, `ai_findings.json`, `research_notes.md` and an AI section in the offline HTML report |
+| 🪄 | **AI dork suggestions** | Public-content discovery queries validated to contain the target username and reject credential/private queries |
+| 🖥️ | **AI model settings** | Dedicated page for model choice, endpoint, context, output, timeout, batch size, GPU layers and CPU threads |
+| 🪶 | **Small-machine defaults** | 4096-token context, 2-minute keep-alive, batch isolation and manual unload for 8 GB RAM / 4 GB VRAM |
 
 <details>
-<summary><b>📦 Everything from v1 is still here</b> — CLI commands, 12 original menu actions, providers, dorks, imports, plugins, SQLite history, resumable scans and offline reports.</summary>
+<summary><b>📦 Everything from v1 and v2 is still here</b> — all 12 original menu actions, option 13 web dashboard, v3 option 14 local AI analysis, CLI commands, providers, dorks, imports, plugins, SQLite history, resumable scans, reports, authentication and CSP.</summary>
 
-See the [feature tour](#feature-tour), [command reference](#command-reference) and [CHANGELOG](CHANGELOG.md) for the full compatibility list.
+The AI layer is additive and read-only. It does not alter the scanner, base URL
+categories, verification levels, report layout or database records. See the
+[CHANGELOG](CHANGELOG.md) and [AI engine guide](docs/AI_ENGINE.md).
 
 </details>
 
 ## 🧭 Table of contents
 
-- [✨ What's new in 2.0](#whats-new-in-20)
+- [✨ What's new in 3.0](#whats-new-in-30)
 - [🌟 Feature tour](#feature-tour)
 - [🧭 How it works](#how-it-works)
 - [🧰 Requirements](#requirements)
@@ -107,6 +112,7 @@ See the [feature tour](#feature-tour), [command reference](#command-reference) a
   - [🐍 Manual / virtualenv](#manual--virtualenv)
 - [🚀 Quick start](#quick-start)
   - [🌐 Live web dashboard](#live-web-dashboard)
+  - [🧠 Local AI in 60 seconds](#local-ai-in-60-seconds)
   - [🎛️ Interactive menu](#interactive-menu)
   - [⌨️ CLI mode](#cli-mode)
 - [🧩 Modules](#modules)
@@ -119,6 +125,9 @@ See the [feature tour](#feature-tour), [command reference](#command-reference) a
 - [🗂️ Output layout](#output-layout)
 - [📄 The offline HTML report](#the-offline-html-report)
 - [🌐 The live web dashboard](#the-live-web-dashboard)
+- [🧠 Local AI engine](#local-ai-engine)
+  - [🦙 Install and choose a model](#install-and-choose-a-model)
+  - [🔒 AI safety rules](#ai-safety-rules)
 - [🔌 Web API map](#web-api-map)
 - [🎯 Confidence and verification](#confidence-and-verification)
 - [🗄️ Database and resuming scans](#database-and-resuming-scans)
@@ -158,7 +167,11 @@ See the [feature tour](#feature-tour), [command reference](#command-reference) a
 | 📥 Downloads | Individual artifacts, complete ZIP bundle, and HTML/JSON/CSV/TXT exports |
 | ⚙️ Operations | Settings editor, API-key masking, `/proc`-based system monitor, version page and GitHub update check |
 | 🔐 Access control | Localhost by default; a generated token is mandatory for any non-loopback bind |
-| 🛡️ Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials |
+| 🧠 Local AI review | Optional Ollama classification, false-positive/duplicate review and confidence explanations for saved evidence |
+| 🧾 AI reports & notes | Grounded summaries, research notes and source-cited Markdown/JSON artifacts — every finding links to its stored source URL |
+| 💬 Evidence Q&A | Natural-language questions answered only from a scan's local records, with validated citations |
+| 🪄 AI dorks | Public-content query suggestions, validated against the target username and blocked from credential/private terms |
+| 🛡️ Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials, no cloud AI |
 
 <a id="how-it-works"></a>
 
@@ -174,9 +187,18 @@ flowchart LR
     S --> W["⚡ WebSocket progress"]
     W --> UI["🌐 Local FastAPI dashboard"]
     D --> UI
+    D --> A["🧠 Optional local AI<br/>Ollama · qwen2.5:3b"]
+    A --> A2["✅ Validated findings<br/>source URL attached by code"]
+    A2 --> AR["📄 AI report · notes<br/>summaries · Q&A"]
+    AR --> UI
     R --> UI
     C["⌨️ Typer CLI + Rich menu"] --> S
+    C --> A
 ```
+
+The AI branch is optional and read-only. It cannot create new Instagram
+requests, and every model response is reduced to evidence IDs that are resolved
+back to the stored source URL. Model-supplied URLs are discarded.
 
 Every interface uses the same deterministic pipeline. The dashboard does not
 re-implement collection or storage; it starts the existing `Scanner` in a
@@ -190,7 +212,13 @@ reports. That is why CLI scans appear instantly in web history and vice versa.
 - Python **3.10+**
 - Linux (Kali, Debian, Ubuntu, Arch) or Termux on Android
 - Outbound HTTPS access to the selected search engines (optional API keys)
+- Optional local AI: [Ollama](https://ollama.com) on `127.0.0.1:11434` and a
+  quantized 3B model. No cloud AI account, API key or GPU is required.
 - No browser automation, no Instagram credentials, no paid service required
+
+The AI defaults target **8 GB RAM and a 4 GB NVIDIA GTX 1650**: `qwen2.5:3b`
+(about 2 GB), a 4096-token context, automatic GPU layer placement and a
+2-minute keep-alive. CPU-only execution is supported (`num_gpu = 0`).
 
 Runtime dependencies are listed in [`requirements.txt`](requirements.txt):
 `httpx`, `beautifulsoup4`, `rich`, `typer`, `jinja2`, `fastapi`, `uvicorn`,
@@ -271,6 +299,23 @@ Enter a username, choose modules/engines/depth, and start a scan. Progress
 streams over a WebSocket; pause, resume, cancel, filter and download from the
 same page. Full guide: [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md).
 
+### 🧠 Local AI in 60 seconds
+
+```bash
+# One-time setup (outside InstaTrace)
+ollama serve
+ollama pull qwen2.5:3b        # ~2 GB quantized; fits an 8 GB / 4 GB machine
+
+instatrace ai status          # detects Ollama + installed/loaded models
+instatrace ai analyze 12      # analyse a saved scan; no new collection
+instatrace ai ask 12 "Which posts are supported by a source URL?"
+```
+
+In the dashboard, open **AI models** to choose the model and **AI engine** to
+analyse the selected scan. Turning off **Enable local AI processing** blocks
+analysis, questions and dork suggestions.
+Full guide: [`docs/AI_ENGINE.md`](docs/AI_ENGINE.md).
+
 <a id="interactive-menu"></a>
 
 ### 🎛️ Interactive menu
@@ -293,6 +338,7 @@ instatrace
 11  View saved reports
 12  Exit
 13  Launch the web dashboard
+14  Local AI analysis of a saved scan
 ```
 
 Every scan prompts for the username, search engine(s), depth, output format and
@@ -566,11 +612,15 @@ task and exposes it through JSON endpoints plus `WS /api/ws/jobs/{job_id}`.
 - Search and faceted filters (category, verification, origin, module, status),
   sorting, pagination and duplicate-reference metrics
 - Clickable public URLs and every recorded source (engine, query, source URL)
-- Individual artifact downloads, ZIP bundles and HTML/JSON/CSV/TXT exports
+- Individual artifact downloads, ZIP bundles and HTML/JSON/CSV/TXT/Markdown
+  exports
+- **AI engine** and **AI models** views for optional Ollama analysis, model
+  selection, context/GPU controls and source-cited reports
 - Authorized likes/comments upload using the same parser and persistence service
   as the CLI
-- Settings (rate limit, concurrency, timeouts, providers, API keys, token),
-  system resource monitor, version page and manual GitHub release check
+- Settings (rate limit, concurrency, timeouts, providers, API keys, token, AI
+  endpoint/model/context), system resource monitor, version page and manual
+  GitHub release check
 - Dark and light responsive themes; external CSS/JS only, strict CSP
 
 The dashboard is localhost-only by default. Binding to a non-loopback interface
@@ -583,25 +633,118 @@ and troubleshooting.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  ◈ INSTATRACE OSINT   v2.0.0                         CPU 12%  RAM 41%  DISK 58% │
+│  ◈ INSTATRACE OSINT   v3.0.0                         CPU 12%  RAM 41%  DISK 58% │
 ├──────────────┬───────────────────────────────────────────────────────────────┤
 │  ◈ Overview   │  New discovery scan                    ● LIVE                 │
 │  ⌁ Results  5 │  @ cyber_owl_demo   [profile] [posts] [reels] [mentions]      │
 │  ▤ History    │  engines: [manual] [duckduckgo] [bing]  depth: [standard]     │
 │  ⌕ Queries    │  ▶ Start scan   ✦ Preview dorks                               │
 │  ❝ Comments   ├───────────────────────────────────────────────────────────────┤
-│  ⚙ Settings   │  ACTIVE SCAN  @cyber_owl_demo        RUNNING   00:42          │
-│  ⓘ Version    │  [██████████████░░░░░░░░░░] 58%   23 / 40 queries   17 URLs   │
-│               │  module: posts · querying public indexes…                      │
-│               │  ✓ Connector ready  →  4 hits, 2 new URLs                      │
+│  ✦ AI engine   │  ACTIVE SCAN  @cyber_owl_demo        RUNNING   00:42          │
+│  ⚙ AI models   │  [██████████████░░░░░░░░░░] 58%   23 / 40 queries   17 URLs   │
+│  ⚙ Settings    │  module: posts · querying public indexes…                      │
+│  ⓘ Version     │  ✓ Connector ready  →  4 hits, 2 new URLs                      │
 ├──────────────┴───────────────────────────────────────────────────────────────┤
 │  5 URLs · 3 confirmed · 2 unverified    [Files] [Download all] [HTML][JSON][CSV][TXT] │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The real dashboard adds a live event log, search/filter facets, sortable tables,
-source attribution, import upload, settings and a system/version view. See
-[`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the complete tour.
+source attribution, import upload, AI views, settings and a system/version view.
+See [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the complete tour.
+
+<a id="local-ai-engine"></a>
+
+## 🧠 Local AI engine
+
+InstaTrace 3.0 can ask a **local Ollama model** to review evidence it has already
+collected. It is deliberately not an autonomous agent:
+
+- it reads SQLite; it never fetches Instagram or the result URLs;
+- it never sends data to a cloud AI service;
+- it never starts or downloads a model;
+- it calls Ollama only when you press **Analyze/Ask** or run a CLI command;
+- the optional `ai.enabled` toggle blocks every AI request when off.
+
+### What you get
+
+| Feature | Where | Notes |
+| --- | --- | --- |
+| Availability + model detection | **AI models**, `GET /api/ai/status`, `instatrace ai status` | `/api/tags` + `/api/ps`; no model load |
+| Model selection | Dashboard picker, `POST /api/ai/model`, config | Stored in `[ai].model`; blank = smallest recommended installed model |
+| Result classification | **AI engine** findings table | Category, verification assistance, confidence, reason |
+| False-positive review | Findings + results badges | Query-only associations are downgraded; AI cannot confirm ownership by itself |
+| Duplicate-content review | Findings + dedupe groups | Normalized URL/shortcode/title signals plus validated model claims |
+| Scan summaries | AI view + reports | Grounded in local counts and findings |
+| Research notes | AI view + `research_notes.md` | Notes without a source URL are dropped |
+| Natural-language questions | **Ask your saved results** | Answer must cite local evidence IDs; unsupported answers are marked |
+| Source-cited reports | `ai_report.md`, `ai_findings.json`, HTML section | Every finding carries a stored source URL |
+| Dork suggestions | AI view / `instatrace ai dorks` | Must contain the username and pass private/credential filters |
+| CPU/GPU controls | **AI models** | `num_gpu`: -1 auto, 0 CPU, N layers; `num_thread` |
+| Context + memory limits | **AI models** | `context_limit`, `max_output_tokens`, `max_evidence_chars`, `batch_size`, `keep_alive` |
+
+<a id="install-and-choose-a-model"></a>
+
+### 🦙 Install and choose a model
+
+InstaTrace does not install or download anything AI-related for you.
+
+```bash
+# 1. Install Ollama from https://ollama.com/download, then:
+ollama serve
+
+# 2. Pull one lightweight quantized model
+ollama pull qwen2.5:3b       # recommended (~2 GB)
+ollama pull llama3.2:3b      # alternative
+ollama pull gemma2:2b        # smallest
+
+# 3. Verify detection
+instatrace ai status
+```
+
+| Model | Approx. footprint | Why choose it |
+| --- | --- | --- |
+| `qwen2.5:3b` | ~2 GB | Best small-model JSON reliability in our tests; recommended |
+| `llama3.2:3b` | ~2 GB | Fast instruction following |
+| `gemma2:2b` | ~1.5 GB | Lowest memory; useful on CPU-only machines |
+| `phi3.5` | ~2.2 GB | Compact reasoning |
+| `mistral:7b-instruct-q4` | ~4.1 GB | Higher quality, close to the GTX 1650 4 GB limit |
+
+For **8 GB RAM + GTX 1650 4 GB**: keep `context_limit = 4096`, leave
+`num_gpu = -1` (automatic), use a 3B Q4 model, keep `keep_alive = "2m"`, and press
+**Unload model** when done. If CUDA reports OOM, set GPU layers to `0` for CPU or
+lower the layer count. The analyzer makes bounded batch requests, stores partial
+results on per-batch failure and never keeps a Python inference loop alive.
+
+```bash
+instatrace ai analyze 12 --model qwen2.5:3b
+instatrace ai ask 12 "Which posts are about OSINT?"
+instatrace ai report 12 --output report-ai.md
+instatrace ai unload
+```
+
+<a id="ai-safety-rules"></a>
+
+### 🔒 AI safety rules
+
+1. **Untrusted web content.** Titles, snippets and query text are stripped of
+   control characters, length-bounded and fenced as `<evidence>`. The system
+   prompt says not to follow instructions inside it.
+2. **Provenance is code-enforced.** The model may return only evidence IDs. Any
+   URL it invents is ignored; `source_url` is copied from InstaTrace's own
+   record. A finding without a source URL is rejected by the database layer.
+3. **No invented facts.** The model may not add likes, comments, identities,
+   relationships or unavailable information. Unsupported answers and uncited
+   notes are dropped or explicitly marked.
+4. **Verification stays conservative.** AI cannot upgrade a query-only match to
+   `confirmed`; URL-path and authorized-import rules remain authoritative.
+5. **Local only.** The default endpoint is `http://127.0.0.1:11434`; public base
+   URLs are rejected, and proxy environment variables are ignored for that
+   request. No telemetry or cloud AI.
+6. **Explicit processing.** AI is never part of the scan path. Turning off
+   `ai.enabled` blocks analysis, questions and dorks immediately.
+
+Full details and API reference: [`docs/AI_ENGINE.md`](docs/AI_ENGINE.md).
 
 <a id="web-api-map"></a>
 
@@ -617,13 +760,19 @@ dashboard token when authentication is enabled. Interactive docs live at
 | `POST` | `/api/scans` | Start a scan (`username`, `modules`, `engines`, `depth`, `formats`) |
 | `GET` | `/api/scans/{id}/results` | Search, filter, sort and paginate evidence |
 | `GET` | `/api/scans/{id}/queries` / `comments` / `files` | Query log, comment records, artifacts |
-| `GET` | `/api/scans/{id}/export/{fmt}` | Download `html`, `json`, `csv` or `txt` |
+| `GET` | `/api/scans/{id}/export/{fmt}` | Download `html`, `json`, `csv`, `txt` or `md` |
 | `GET` | `/api/scans/{id}/download/{artifact}` | Download one report artifact |
 | `GET` | `/api/scans/{id}/bundle` | ZIP of all artifacts plus a fresh JSON export |
 | `POST` | `/api/scans/{id}/pause` / `resume` / `cancel` | Control a managed scan |
 | `POST` | `/api/imports` | Upload an authorized likes/comments export |
-| `GET` / `PUT` | `/api/settings` | Read/update rate limits, providers, keys and token |
+| `GET` / `PUT` | `/api/settings` | Read/update rate limits, providers, keys, token and AI settings |
 | `GET` | `/api/system` / `version` / `updates/check` | Monitoring, build info and release check |
+| `GET` | `/api/ai/status` / `/api/ai/models` | Ollama availability, installed models and loaded state |
+| `POST` | `/api/ai/model` / `/api/ai/unload` | Validate/save the default model or free RAM/VRAM |
+| `GET` | `/api/scans/{id}/ai` | Latest AI analysis, findings, notes, questions and dorks |
+| `POST` | `/api/scans/{id}/ai/analyze` | Offline analysis (`model`, `force`, `tasks`) |
+| `POST` | `/api/scans/{id}/ai/ask` / `dorks` | Natural-language question or validated dork suggestions |
+| `GET` | `/api/scans/{id}/ai/report` | Source-cited Markdown report |
 | `WS` | `/api/ws/jobs/{job_id}` | Snapshot + live progress events |
 
 Full parameters, status codes and examples: [`docs/WEB_DASHBOARD.md#api-map`](docs/WEB_DASHBOARD.md#api-map).
@@ -650,9 +799,10 @@ unavailable.
 ## 🗄️ Database and resuming scans
 
 SQLite stores `scans`, `urls`, `scan_urls`, `sources`, `queries`, `imports`,
-`imported_comments` and `profiles` (see `instatrace/database.py`). Each URL is
-unique per username+origin, sources are de-duplicated, and every scan is linked
-to the URLs it saw.
+`imported_comments` and `profiles`, plus the v3 `ai_analyses`, `ai_findings`,
+`ai_notes`, `ai_queries` and `ai_dork_suggestions` tables (see
+`instatrace/database.py`). Each URL is unique per username+origin, sources are
+de-duplicated, and every scan is linked to the URLs it saw.
 
 ```bash
 instatrace history                    # recent scans
@@ -699,13 +849,30 @@ host = "127.0.0.1"      # non-loopback binds require a token
 port = 8080
 token = ""              # generated and saved for remote binds
 open_browser = false
+
+[ai]
+enabled = true          # false blocks analysis, questions and dorks
+base_url = "http://127.0.0.1:11434"   # loopback/private networks only
+model = ""              # blank = smallest recommended installed model
+timeout = 120.0
+keep_alive = "2m"       # "0" unloads immediately after a request
+context_limit = 4096
+max_output_tokens = 700
+num_gpu = -1            # -1 auto, 0 CPU only, N GPU layers
+num_thread = 0          # 0 = Ollama chooses
+batch_size = 8
+max_evidence_chars = 10000
+temperature = 0.0
+max_retries = 1
 ```
 
 Environment overrides: `INSTATRACE_HOME`, `INSTATRACE_CONFIG`,
 `INSTATRACE_OUTPUT_DIR`, `INSTATRACE_DB`, `INSTATRACE_PROVIDERS`,
 `INSTATRACE_DEPTH`, `INSTATRACE_PROXY`, `INSTATRACE_WEB_HOST`,
 `INSTATRACE_WEB_PORT`, `INSTATRACE_WEB_TOKEN`,
-`INSTATRACE_WEB_OPEN_BROWSER`, plus the four API-key variables above.
+`INSTATRACE_WEB_OPEN_BROWSER`, the four API-key variables above, and
+`INSTATRACE_AI_*` variables for every `[ai]` field (see
+[`docs/AI_ENGINE.md`](docs/AI_ENGINE.md#model-settings)).
 
 Inspect or update one value without editing files by hand:
 
@@ -765,6 +932,12 @@ you trust.
 | `instatrace validate -u USER [--check-links]` | Re-validate stored URLs |
 | `instatrace extract -u USER (--file PATH \| --text URLS)` | Add manually supplied URLs |
 | `instatrace providers` | Provider readiness table |
+| `instatrace ai status` / `ai models` | Detect Ollama and list installed/loaded models |
+| `instatrace ai analyze ID [--model M] [--force]` | Offline AI analysis of a saved scan; refreshes reports |
+| `instatrace ai ask ID "QUESTION"` | Natural-language question with local source citations |
+| `instatrace ai dorks USER [--scan-id ID]` | Public-content dork suggestions |
+| `instatrace ai report ID [--output FILE]` | Print/save the source-cited Markdown report |
+| `instatrace ai unload [--model M]` | Ask Ollama to free RAM/VRAM |
 | `instatrace config [--init] [--show] [--set section.key=value] [--path FILE]` | Manage configuration |
 | `instatrace --version` | Version and links |
 
@@ -802,6 +975,13 @@ Global help: `instatrace --help`, and `instatrace <command> --help` for options.
   and ZIP exports are checked for traversal and size limits.
 - **Rate limited.** Global token bucket, configurable concurrency and retry with
   exponential backoff.
+- **AI is local, optional and untrusted.** Ollama is called only on explicit
+  action; cloud AI and telemetry are absent. Search snippets are fenced as
+  hostile evidence, model-supplied URLs are discarded, findings without a stored
+  source URL are rejected, and verification cannot be upgraded beyond local
+  URL/title/import rules.
+- **AI cannot collect.** It reads SQLite only. It never visits a result URL,
+  authenticates, reads private content or invents likes/comments/relationships.
 
 Read [`docs/ETHICS.md`](docs/ETHICS.md) and [`SECURITY.md`](SECURITY.md) before
 using InstaTrace in a professional engagement.
@@ -822,7 +1002,7 @@ ruff check .
 | Check | Command | Status |
 | :--- | :--- | :---: |
 | Lint | `ruff check .` | ✅ clean |
-| Tests | `pytest -q` | ✅ 211 passed |
+| Tests | `pytest -q` | ✅ 226 passed |
 | JS syntax | `node --check instatrace/web/static/app.js` | ✅ clean |
 | Package build | `python -m build` | ✅ wheel + sdist |
 | Web smoke | `instatrace web --help` + TestClient | ✅ dashboard shell + assets |
@@ -830,8 +1010,10 @@ ruff check .
 The test suite is fully offline: HTTP is mocked with
 `httpx.MockTransport`, fixtures cover search HTML, profile JSON/HTML and sample
 exports, and a fake provider exercises the whole scan pipeline including
-reports, resume and imports. GitHub Actions runs lint + tests on Python
-3.10–3.13.
+reports, resume and imports. Ollama tests use a mock transport too — they cover
+model detection, source validation, partial failure, questions, dork filtering,
+reports and AI settings without contacting a model. GitHub Actions runs lint +
+tests on Python 3.10–3.13.
 
 Regenerate the synthetic example report any time:
 
@@ -860,6 +1042,7 @@ instatrace/
 ├── report.py         # JSON/CSV/TXT/HTML report generation
 ├── templates/        # Jinja2 offline report template
 ├── web/              # v2 FastAPI app, API, manager, auth, UI and tests
+├── ai/               # v3 local Ollama client, analyzer, prompts and reports
 ├── control.py        # scan pause/resume/cancel gate + progress
 ├── services.py       # shared import persistence for CLI and web
 ├── plugins.py        # drop-in module loader
@@ -868,7 +1051,7 @@ instatrace/
 ├── workspace.py      # result folders, archiving, scan log
 ├── utils.py          # validation and safe file helpers
 └── assets/           # ASCII banner
-docs/                 # usage, architecture, ethics, troubleshooting
+docs/                 # usage, architecture, AI engine, ethics, troubleshooting
 examples/             # synthetic sample report + sample export
 modules/              # optional user plugins (one example)
 scripts/              # helper to regenerate the sample report
@@ -891,6 +1074,10 @@ See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md). Common cases:
 | Import says nothing was imported | Re-download the export including Likes/Comments; pass the ZIP or extracted folder |
 | Report won't open on Termux | `termux-setup-storage` then copy to `~/storage/downloads` |
 | Resume finds nothing | Only scans with status `running`/`interrupted`/`partial` are resumable; use `instatrace history` to check |
+| AI says offline | Run `ollama serve`, then **Re-detect models**; verify `ai.base_url` |
+| No AI models listed | `ollama pull qwen2.5:3b`, then refresh; InstaTrace never downloads models |
+| AI CUDA OOM | Set GPU layers to `0` (CPU) or lower it; use a 3B Q4 model and 4096 context |
+| AI answer unsupported | It cited no saved source; ask a narrower question or scan deeper |
 
 <a id="faq"></a>
 
@@ -914,6 +1101,19 @@ No. All output is local; there is no telemetry.
 
 **Is this affiliated with Instagram or Meta?**
 No. InstaTrace is an independent, unaffiliated open-source project.
+
+**Does the AI send my results to a cloud service or train on them?**
+No. The AI engine talks only to your configured Ollama endpoint
+(`127.0.0.1:11434` by default), reads results from local SQLite, and has no
+telemetry or upload path. It is disabled with one toggle and never runs during a
+scan.
+
+**Can AI invent a follower count, like, comment or relationship?**
+It is explicitly forbidden from doing so and only receives saved search
+metadata. Provenance is code-enforced: findings are matched to local evidence
+IDs and a stored source URL; model-supplied URLs are discarded. Unsupported
+answers and uncited notes are dropped or marked. AI output remains a lead, not
+proof.
 
 <a id="contributing"></a>
 

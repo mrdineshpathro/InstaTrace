@@ -25,7 +25,7 @@ from .models import (
     utcnow,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 VERIFICATION_RANK = {"confirmed": 3, "probable": 2, "unverified": 1}
 
@@ -159,6 +159,78 @@ CREATE TABLE IF NOT EXISTS profiles (
     fetched_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_profiles_user ON profiles(username_lower, id DESC);
+
+CREATE TABLE IF NOT EXISTS ai_analyses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+    model TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'completed',
+    summary TEXT DEFAULT '',
+    error TEXT DEFAULT '',
+    source_count INTEGER DEFAULT 0,
+    item_count INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL,
+    completed_at TEXT,
+    payload TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_ai_analyses_scan ON ai_analyses(scan_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS ai_findings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_id INTEGER NOT NULL REFERENCES ai_analyses(id) ON DELETE CASCADE,
+    scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+    url_id INTEGER,
+    source_url TEXT NOT NULL,
+    url TEXT DEFAULT '',
+    category TEXT DEFAULT 'other',
+    original_category TEXT DEFAULT '',
+    verification TEXT DEFAULT 'unverified',
+    false_positive INTEGER NOT NULL DEFAULT 0,
+    duplicate_of TEXT,
+    confidence REAL DEFAULT 0.0,
+    reason TEXT DEFAULT '',
+    model TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_findings_analysis ON ai_findings(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_ai_findings_scan ON ai_findings(scan_id, url_id);
+
+CREATE TABLE IF NOT EXISTS ai_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_id INTEGER NOT NULL REFERENCES ai_analyses(id) ON DELETE CASCADE,
+    scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT DEFAULT '',
+    source_urls TEXT DEFAULT '[]',
+    model TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_notes_analysis ON ai_notes(analysis_id);
+CREATE INDEX IF NOT EXISTS idx_ai_notes_scan ON ai_notes(scan_id);
+
+CREATE TABLE IF NOT EXISTS ai_queries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    answer TEXT DEFAULT '',
+    model TEXT DEFAULT '',
+    source_urls TEXT DEFAULT '[]',
+    confidence TEXT DEFAULT '',
+    error TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_queries_scan ON ai_queries(scan_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS ai_dork_suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username_lower TEXT NOT NULL,
+    query TEXT NOT NULL,
+    rationale TEXT DEFAULT '',
+    model TEXT DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(username_lower, query)
+);
+CREATE INDEX IF NOT EXISTS idx_ai_dorks_user ON ai_dork_suggestions(username_lower, id DESC);
 """
 
 
@@ -819,6 +891,301 @@ class Database:
             dict(row)
             for row in self.query("SELECT * FROM imports ORDER BY id DESC LIMIT ?", (limit,))
         ]
+
+    # ----------------------------------------------------------- AI engine
+    def save_ai_analysis(
+        self,
+        scan_id: int,
+        *,
+        model: str,
+        status: str,
+        summary: str,
+        payload: dict[str, Any],
+        findings: Sequence[dict[str, Any]],
+        notes: Sequence[dict[str, Any]],
+        error: str = "",
+        source_count: int = 0,
+    ) -> int:
+        """Persist one completed (or partial) local-AI analysis."""
+        now = isoformat(utcnow())
+        with self.transaction() as conn:
+            cursor = conn.execute(
+                """
+                INSERT INTO ai_analyses
+                    (scan_id, model, status, summary, error, source_count,
+                     item_count, created_at, completed_at, payload)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    model,
+                    status,
+                    summary or "",
+                    error or "",
+                    int(source_count),
+                    len(findings),
+                    now,
+                    now,
+                    json.dumps(payload, ensure_ascii=False, default=str),
+                ),
+            )
+            analysis_id = int(cursor.lastrowid or 0)
+            for finding in findings:
+                source_url = str(finding.get("source_url") or "").strip()
+                if not source_url.startswith(("http://", "https://")):
+                    # A finding without a real source is not allowed. Skip rather
+                    # than inventing provenance.
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO ai_findings
+                        (analysis_id, scan_id, url_id, source_url, url, category,
+                         original_category, verification, false_positive, duplicate_of,
+                         confidence, reason, model, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        analysis_id,
+                        scan_id,
+                        finding.get("url_id"),
+                        source_url,
+                        str(finding.get("url") or ""),
+                        str(finding.get("category") or "other"),
+                        str(finding.get("original_category") or ""),
+                        str(finding.get("verification") or "unverified"),
+                        1 if finding.get("false_positive") else 0,
+                        finding.get("duplicate_of"),
+                        float(finding.get("confidence") or 0.0),
+                        str(finding.get("reason") or "")[:500],
+                        model,
+                        now,
+                    ),
+                )
+            for note in notes:
+                if not str(note.get("body") or "").strip():
+                    continue
+                note_urls = [
+                    str(url).strip()
+                    for url in (note.get("source_urls") or [])
+                    if str(url).strip().startswith(("http://", "https://"))
+                ]
+                if not note_urls:
+                    # Uncited research notes would be unverifiable.
+                    continue
+                conn.execute(
+                    """
+                    INSERT INTO ai_notes
+                        (analysis_id, scan_id, title, body, source_urls, model, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        analysis_id,
+                        scan_id,
+                        str(note.get("title") or "Research note")[:200],
+                        str(note.get("body") or "")[:4000],
+                        json.dumps(note_urls, ensure_ascii=False),
+                        model,
+                        now,
+                    ),
+                )
+        return analysis_id
+
+    @staticmethod
+    def _decode_json(value: Any, fallback: Any) -> Any:
+        try:
+            parsed = json.loads(value) if isinstance(value, str) else value
+        except (TypeError, ValueError):
+            return fallback
+        return parsed if isinstance(parsed, type(fallback)) else fallback
+
+    def latest_ai_analysis(self, scan_id: int) -> dict[str, Any] | None:
+        row = self.query_one(
+            "SELECT * FROM ai_analyses WHERE scan_id = ? ORDER BY id DESC LIMIT 1",
+            (scan_id,),
+        )
+        if row is None:
+            return None
+        payload = self._decode_json(row["payload"], {})
+        data = dict(payload) if isinstance(payload, dict) else {}
+        data.update(
+            {
+                "id": int(row["id"]),
+                "scan_id": int(row["scan_id"]),
+                "model": str(row["model"]),
+                "status": str(row["status"]),
+                "summary": str(row["summary"] or data.get("summary") or ""),
+                "error": str(row["error"] or data.get("error") or ""),
+                "source_count": int(row["source_count"] or 0),
+                "item_count": int(row["item_count"] or 0),
+                "created_at": str(row["created_at"]),
+                "completed_at": str(row["completed_at"] or ""),
+            }
+        )
+        findings = self.ai_findings_for(analysis_id=int(row["id"]))
+        if findings:
+            data["findings"] = findings
+        data["notes"] = self.ai_notes_for(analysis_id=int(row["id"]))
+        data["queries"] = self.ai_queries_for(scan_id)
+        return data
+
+    def ai_analysis(self, analysis_id: int) -> dict[str, Any] | None:
+        row = self.query_one("SELECT * FROM ai_analyses WHERE id = ?", (analysis_id,))
+        if row is None:
+            return None
+        data = self._decode_json(row["payload"], {})
+        result = dict(data) if isinstance(data, dict) else {}
+        result.update(
+            {
+                "id": int(row["id"]),
+                "scan_id": int(row["scan_id"]),
+                "model": str(row["model"]),
+                "status": str(row["status"]),
+                "summary": str(row["summary"] or ""),
+                "error": str(row["error"] or ""),
+                "source_count": int(row["source_count"] or 0),
+                "item_count": int(row["item_count"] or 0),
+                "created_at": str(row["created_at"]),
+                "completed_at": str(row["completed_at"] or ""),
+                "findings": self.ai_findings_for(analysis_id=analysis_id),
+                "notes": self.ai_notes_for(analysis_id=analysis_id),
+            }
+        )
+        return result
+
+    def ai_findings_for(
+        self, *, analysis_id: int | None = None, scan_id: int | None = None
+    ) -> list[dict[str, Any]]:
+        if analysis_id is not None:
+            rows = self.query(
+                "SELECT * FROM ai_findings WHERE analysis_id = ? ORDER BY id",
+                (analysis_id,),
+            )
+        elif scan_id is not None:
+            rows = self.query(
+                """SELECT * FROM ai_findings WHERE scan_id = ?
+                   AND analysis_id = (SELECT MAX(id) FROM ai_analyses WHERE scan_id = ?)
+                   ORDER BY id""",
+                (scan_id, scan_id),
+            )
+        else:
+            return []
+        items = []
+        for row in rows:
+            item = dict(row)
+            item["false_positive"] = bool(item.get("false_positive"))
+            item["confidence"] = float(item.get("confidence") or 0.0)
+            items.append(item)
+        return items
+
+    def ai_finding_map(self, scan_id: int) -> dict[int, dict[str, Any]]:
+        """Latest AI verdicts keyed by base URL id (for the results table)."""
+        return {
+            int(item["url_id"]): item
+            for item in self.ai_findings_for(scan_id=scan_id)
+            if item.get("url_id") is not None
+        }
+
+    def ai_notes_for(self, *, analysis_id: int | None = None, scan_id: int | None = None) -> list[dict[str, Any]]:
+        if analysis_id is not None:
+            rows = self.query(
+                "SELECT * FROM ai_notes WHERE analysis_id = ? ORDER BY id",
+                (analysis_id,),
+            )
+        elif scan_id is not None:
+            rows = self.query(
+                """SELECT * FROM ai_notes WHERE scan_id = ?
+                   AND analysis_id = (SELECT MAX(id) FROM ai_analyses WHERE scan_id = ?)
+                   ORDER BY id""",
+                (scan_id, scan_id),
+            )
+        else:
+            return []
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["source_urls"] = self._decode_json(item.get("source_urls"), [])
+            items.append(item)
+        return items
+
+    def save_ai_query(
+        self,
+        scan_id: int,
+        *,
+        question: str,
+        answer: str,
+        model: str,
+        source_urls: Sequence[str],
+        confidence: str = "",
+        error: str = "",
+    ) -> int:
+        cursor = self.execute(
+            """
+            INSERT INTO ai_queries
+                (scan_id, question, answer, model, source_urls, confidence, error, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                scan_id,
+                question[:1000],
+                answer,
+                model,
+                json.dumps(list(source_urls), ensure_ascii=False),
+                confidence,
+                error,
+                isoformat(utcnow()),
+            ),
+        )
+        return int(cursor.lastrowid or 0)
+
+    def ai_queries_for(self, scan_id: int) -> list[dict[str, Any]]:
+        rows = self.query(
+            "SELECT * FROM ai_queries WHERE scan_id = ? ORDER BY id DESC LIMIT 30",
+            (scan_id,),
+        )
+        items: list[dict[str, Any]] = []
+        for row in rows:
+            item = dict(row)
+            item["source_urls"] = self._decode_json(item.get("source_urls"), [])
+            items.append(item)
+        return items
+
+    def save_ai_dork_suggestions(
+        self, username: str, *, items: Sequence[dict[str, Any]], model: str
+    ) -> int:
+        saved = 0
+        now = isoformat(utcnow())
+        with self.transaction() as conn:
+            for item in items:
+                query = str(item.get("query") or "").strip()
+                if not query:
+                    continue
+                cursor = conn.execute(
+                    """
+                    INSERT INTO ai_dork_suggestions
+                        (username_lower, query, rationale, model, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(username_lower, query) DO UPDATE SET
+                        rationale = excluded.rationale,
+                        model = excluded.model,
+                        created_at = excluded.created_at
+                    """,
+                    (
+                        username.lower(),
+                        query[:400],
+                        str(item.get("rationale") or "")[:500],
+                        model,
+                        now,
+                    ),
+                )
+                saved += 1 if cursor.rowcount else 0
+        return saved
+
+    def latest_ai_dork_suggestions(self, username: str, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self.query(
+            "SELECT * FROM ai_dork_suggestions WHERE username_lower = ? ORDER BY id DESC LIMIT ?",
+            (username.lower(), limit),
+        )
+        return [dict(row) for row in rows]
 
     # ------------------------------------------------------------ summaries
     def scan_summary(self, scan_id: int) -> ScanSummary:

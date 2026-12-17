@@ -14,7 +14,7 @@ def make_item(url: str, origin: str = "search", module: str = "posts", target: s
 
 
 def test_schema_and_scan_lifecycle(db: Database) -> None:
-    assert db.schema_version() == 1
+    assert db.schema_version() == 2
     scan_id = db.start_scan(
         "cyber_owl_demo", engine="fake", depth="quick", modules=["posts"], results_dir="/tmp/x"
     )

@@ -33,6 +33,7 @@ In scope:
 - SSRF or request-redirect abuse in URL handling,
 - XSS in the generated HTML report or web dashboard,
 - bypass of dashboard authentication or download path confinement,
+- prompt-injection or provenance bypass in the optional local AI layer,
 - dependency vulnerabilities reachable through normal use.
 
 Out of scope:
@@ -73,6 +74,17 @@ Out of scope:
   so interruption cannot leave a partially trusted report.
 - **Network hygiene.** HTTPS only, bounded timeouts, global rate limiting,
   exponential backoff and no automatic credential/cookie forwarding.
+- **Local AI only, and never trusted.** The optional v3 engine talks to the
+  Ollama endpoint configured by the user (loopback or private-network only,
+  localhost by default), with proxy environment variables ignored. It never starts/downloads models, never runs
+  inference in the background and never sends data to a cloud service. Search
+  titles, snippets and queries are treated as untrusted third-party data,
+  stripped of control characters, length-bounded and fenced as evidence.
+- **AI provenance is code-enforced.** The model cannot return URLs that become
+  findings. Findings are matched by local evidence IDs, `source_url` is copied
+  from SQLite, findings without a source are rejected, uncited notes are
+  dropped and unsupported answers are marked. AI cannot upgrade verification
+  beyond local URL/title/snippet limits.
 - **Plugins run with your privileges.** Only install plugin files you trust;
   this is documented in the README and in `modules/README.md`.
 
@@ -90,3 +102,6 @@ Out of scope:
   proxy, and never share the token in screenshots or logs.
 - Treat uploaded exports and result folders as sensitive personal data; delete
   them when the engagement ends.
+- Treat AI findings as leads. Verify against the cited original source URL and
+  do not present a model summary as evidence in a professional report. Keep
+  Ollama bound to localhost unless you deliberately secure a remote endpoint.

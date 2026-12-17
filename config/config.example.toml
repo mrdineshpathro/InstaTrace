@@ -42,3 +42,26 @@ host = "127.0.0.1"
 port = 8080
 token = ""
 open_browser = false
+
+[ai]
+# Optional local Ollama engine. InstaTrace never calls a cloud AI service.
+# It reads only results already saved in SQLite and runs only on explicit action.
+enabled = true
+# Must be loopback or a private-network address (localhost, 127.0.0.1, 192.168.x.x).
+base_url = "http://127.0.0.1:11434"
+# Blank selects the smallest recommended installed model.
+model = ""
+timeout = 120.0
+# Free RAM/VRAM after this idle period ("2m", "30s", "0" to unload immediately).
+keep_alive = "2m"
+# 4096 is a good balance for 8 GB RAM / GTX 1650 4 GB.
+context_limit = 4096
+max_output_tokens = 700
+# -1 = Ollama chooses GPU layers, 0 = CPU only, N = offload N layers.
+num_gpu = -1
+# 0 = let Ollama choose CPU threads.
+num_thread = 0
+batch_size = 8
+max_evidence_chars = 10000
+temperature = 0.0
+max_retries = 1
