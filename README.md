@@ -1,7 +1,57 @@
-# InstaTrace OSINT
+<div align="center">
 
-> Automated discovery of **publicly indexed** Instagram information — with a local,
-> offline reporting dashboard and an authorized data-export parser.
+# 🕵️ InstaTrace OSINT
+
+### See only what the public can see.
+
+**A local-first public Instagram intelligence toolkit — CLI + live web dashboard.**
+
+[![Version](https://img.shields.io/badge/version-2.0.0-22d3ee?style=flat-square)](https://github.com/mrdineshpathro/InstaTrace/releases)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Tests](https://img.shields.io/badge/tests-211%20passed-brightgreen?style=flat-square)](tests/)
+[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/Kali%20%7C%20Termux-ready-8b5cf6?style=flat-square)](docs/TROUBLESHOOTING.md)
+
+[🚀 Quick start](#quick-start) · [🌐 Web dashboard](#the-live-web-dashboard) · [📖 Usage guide](docs/USAGE.md) · [🔌 API map](#web-api-map) · [🛡️ Security](SECURITY.md) · [💖 Support](https://buymeacoffee.com/mrdineshpathro)
+
+</div>
+
+---
+
+> **InstaTrace** accepts an Instagram username, generates search-engine dorks,
+> discovers publicly indexed Instagram URLs (profiles, posts, Reels, mentions,
+> comment snippets, hashtags), extracts and validates every URL, and stores the
+> result in SQLite plus a self-contained HTML report, CSV, JSON and plain-text
+> link lists.
+>
+> **Version 2.0** adds a **live local dashboard** at `http://127.0.0.1:8080`
+> with WebSocket progress, pause/resume/cancel, an evidence browser, authorized
+> import upload, settings, system monitoring and update checks — all on top of
+> the same scanner, database and reports. Nothing from v1 was removed.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🎯 Built for
+- Authorized security research
+- Self-auditing your own footprint
+- Brand protection & public exposure reviews
+- OSINT education and reproducible labs
+
+</td>
+<td width="50%" valign="top">
+
+### 🛡️ Not built for
+- Logging in to Instagram or scraping private data
+- Bypassing CAPTCHAs, rate limits or access controls
+- Collecting another person's likes/comments
+- Harassment, doxxing or unauthorized profiling
+
+</td>
+</tr>
+</table>
 
 ```
  ___ _   _ ____ _____  _  _____ ____      _    ____ _____
@@ -11,97 +61,131 @@
 |___|_| \_|____/ |_/_/   \_\_| |_| \_\/_/   \_\____|_____|
 ```
 
-**Version 2.0.0** · Developer: **Dinesh Pathro**
-GitHub: [github.com/mrdineshpathro](https://github.com/mrdineshpathro) ·
-Instagram: [@mr_dineshpatro](https://www.instagram.com/mr_dineshpatro) ·
-Support: [buymeacoffee.com/mrdineshpathro](https://buymeacoffee.com/mrdineshpathro)
+<div align="center">
 
----
+**v2.0.0** · Developer **[Dinesh Pathro](https://github.com/mrdineshpathro)** · [GitHub](https://github.com/mrdineshpathro) · [Instagram](https://www.instagram.com/mr_dineshpatro) · [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
 
-InstaTrace accepts an Instagram username, generates search-engine dorks,
-discovers publicly indexed Instagram URLs (profiles, posts, Reels, mentions,
-comment snippets, hashtags), extracts and validates every URL, and stores the
-result in a SQLite database plus a self-contained HTML dashboard, CSV, JSON and
-plain-text link lists.
+</div>
 
-Version 2.0 adds a **local live web dashboard** at `http://127.0.0.1:8080` with
-real-time WebSocket progress, pause/resume/cancel controls, a searchable and
-filterable evidence browser, authorized export upload, settings, system
-monitoring, version information and a manual update check. It is a front end to
-the same scanner and database — the CLI, reports and stored records are fully
-preserved.
+> [!IMPORTANT]
+> **Public or explicitly authorized data only.** InstaTrace never asks for an
+> Instagram password, cookie or 2FA code, never reads private profiles, and
+> never solves or evades a CAPTCHA. You are responsible for authorization,
+> legality and minimization.
 
-It is built for **authorized research, self-auditing and public digital-footprint
-analysis**. It does **not** log in to Instagram, does not use session cookies,
-does not read private profiles, and never bypasses a CAPTCHA, rate limit or
-privacy setting.
+<a id="whats-new-in-20"></a>
 
-```
-┌───────────────────────────────────────────────────────────────────────────┐
-│  Collect only public or explicitly authorized information.                │
-│  Never request Instagram passwords or session cookies.                    │
-│  Do not access private accounts or bypass access controls.                │
-└───────────────────────────────────────────────────────────────────────────┘
-```
+## ✨ What's new in 2.0
 
-## Table of contents
+| | Upgrade | What it means |
+| --- | --- | --- |
+| 🌐 | **Live web dashboard** | FastAPI UI at `127.0.0.1:8080`, responsive dark/light themes, zero CDN assets |
+| ⚡ | **Real-time progress** | WebSocket events for stages, queries, URLs, reports and terminal state, with polling fallback |
+| ⏯️ | **Scan control** | Pause, resume and cancel background scans; paused work is persisted and resumable |
+| 🔎 | **Evidence browser** | Search, facets, sorting, pagination, clickable sources, confidence badges and duplicate metrics |
+| 📥 | **Downloads** | Individual artifacts, complete ZIP bundles, and HTML/JSON/CSV/TXT exports |
+| 📤 | **Authorized imports** | Upload your own `.zip`/`.json`/`.html` export through the browser |
+| ⚙️ | **Operations** | Settings editor, API-key masking, `/proc` system monitor, version page and update check |
+| 🔐 | **Remote access control** | Localhost by default; non-loopback binds require a generated token |
 
-- [Feature tour](#feature-tour)
-- [Requirements](#requirements)
-- [Installation](#installation)
-  - [Kali Linux / Debian / Ubuntu](#kali-linux--debian--ubuntu)
-  - [Termux (Android)](#termux-android)
-  - [Manual / virtualenv](#manual--virtualenv)
-- [Quick start](#quick-start)
-  - [Live web dashboard](#live-web-dashboard)
-  - [Interactive menu](#interactive-menu)
-  - [CLI mode](#cli-mode)
-- [Modules](#modules)
-- [Generated dorks](#generated-dorks)
-- [Search providers](#search-providers)
-  - [API keys](#api-keys)
-  - [When an engine blocks you](#when-an-engine-blocks-you)
-  - [Manual mode](#manual-mode)
-- [Authorized likes and comments history](#authorized-likes-and-comments-history)
-- [Output layout](#output-layout)
-- [The offline HTML report](#the-offline-html-report)
-- [The live web dashboard](#the-live-web-dashboard)
-- [Confidence and verification](#confidence-and-verification)
-- [Database and resuming scans](#database-and-resuming-scans)
-- [Configuration](#configuration)
-- [Plugins](#plugins)
-- [Command reference](#command-reference)
-- [Exit codes](#exit-codes)
-- [Security model](#security-model)
-- [Development and testing](#development-and-testing)
-- [Project structure](#project-structure)
-- [Troubleshooting](#troubleshooting)
-- [FAQ](#faq)
-- [License](#license)
+<details>
+<summary><b>📦 Everything from v1 is still here</b> — CLI commands, 12 original menu actions, providers, dorks, imports, plugins, SQLite history, resumable scans and offline reports.</summary>
 
-## Feature tour
+See the [feature tour](#feature-tour), [command reference](#command-reference) and [CHANGELOG](CHANGELOG.md) for the full compatibility list.
+
+</details>
+
+## 🧭 Table of contents
+
+- [✨ What's new in 2.0](#whats-new-in-20)
+- [🌟 Feature tour](#feature-tour)
+- [🧭 How it works](#how-it-works)
+- [🧰 Requirements](#requirements)
+- [📦 Installation](#installation)
+  - [🐉 Kali Linux / Debian / Ubuntu](#kali-linux--debian--ubuntu)
+  - [📱 Termux (Android)](#termux-android)
+  - [🐍 Manual / virtualenv](#manual--virtualenv)
+- [🚀 Quick start](#quick-start)
+  - [🌐 Live web dashboard](#live-web-dashboard)
+  - [🎛️ Interactive menu](#interactive-menu)
+  - [⌨️ CLI mode](#cli-mode)
+- [🧩 Modules](#modules)
+- [🔍 Generated dorks](#generated-dorks)
+- [🛰️ Search providers](#search-providers)
+  - [🔑 API keys](#api-keys)
+  - [🚧 When an engine blocks you](#when-an-engine-blocks-you)
+  - [🖐️ Manual mode](#manual-mode)
+- [📤 Authorized likes and comments history](#authorized-likes-and-comments-history)
+- [🗂️ Output layout](#output-layout)
+- [📄 The offline HTML report](#the-offline-html-report)
+- [🌐 The live web dashboard](#the-live-web-dashboard)
+- [🔌 Web API map](#web-api-map)
+- [🎯 Confidence and verification](#confidence-and-verification)
+- [🗄️ Database and resuming scans](#database-and-resuming-scans)
+- [⚙️ Configuration](#configuration)
+- [🧩 Plugins](#plugins)
+- [⌨️ Command reference](#command-reference)
+- [🚦 Exit codes](#exit-codes)
+- [🔐 Security model](#security-model)
+- [🧪 Development and testing](#development-and-testing)
+- [🏗️ Project structure](#project-structure)
+- [🩺 Troubleshooting](#troubleshooting)
+- [❓ FAQ](#faq)
+- [🤝 Contributing](#contributing)
+- [⚖️ Legal and ethical use](#legal-and-ethical-use)
+- [💖 Support](#support)
+- [📜 License](#license)
+
+<a id="feature-tour"></a>
+
+## 🌟 Feature tour
 
 | Capability | What InstaTrace does |
-| --- | --- |
-| Profile discovery | Public bio, display name, follower/following/post counts, business category, bio links, avatar — via Instagram's public web profile JSON with an Open Graph HTML fallback |
-| Dork generation | 22 Google-style queries per username, grouped by module, rendered for every configured engine |
-| Post & Reel discovery | Extracts `/p/`, `/reel/`, `/tv/` URLs from search results and snippets, de-duplicated and categorised |
-| Mentions & tags | Finds public pages where the handle is mentioned, tagged or credited |
-| Indexed comments | Records public search snippets that associate the handle with comment pages, explicitly labelled unverified |
-| Authorized imports | Parses your own Instagram JSON/HTML/ZIP export into liked-post, commented-post, comment-text and timestamp records |
-| URL engine | Normalisation, tracking-parameter stripping, deduplication, validation, confidence scoring, confirmed/probable/unverified split |
-| Storage | SQLite scan history, URLs, sources, queries, imports and comment records; resumable scans |
-| Reporting | Offline dark-theme HTML dashboard, CSV, JSON, TXT and per-category link files |
-| Live web dashboard | FastAPI UI on `127.0.0.1:8080`, responsive dark/light themes, no CDN or inline script |
-| Live progress | WebSocket events for stages, queries, URLs, reports and terminal state, with polling fallback |
-| Scan control | Start, pause, resume and cancel background scans; paused scans survive a restart |
-| Evidence browser | Search, facets, sorting, pagination, duplicate metrics, clickable source URLs and verification badges |
-| Downloads | Individual artifacts, complete ZIP bundle, and HTML/JSON/CSV/TXT exports |
-| Operations | Settings editor, API-key masking, `/proc`-based system monitor, version page and GitHub update check |
-| Access control | Localhost by default; a generated token is mandatory for any non-loopback bind |
-| Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials |
+| :--- | :--- |
+| 👤 Profile discovery | Public bio, display name, follower/following/post counts, business category, bio links, avatar — via Instagram's public web profile JSON with an Open Graph HTML fallback |
+| 🪄 Dork generation | 22 Google-style queries per username, grouped by module, rendered for every configured engine |
+| 🎬 Post & Reel discovery | Extracts `/p/`, `/reel/`, `/tv/` URLs from search results and snippets, de-duplicated and categorised |
+| 🏷️ Mentions & tags | Finds public pages where the handle is mentioned, tagged or credited |
+| 💬 Indexed comments | Records public search snippets that associate the handle with comment pages, explicitly labelled unverified |
+| 📤 Authorized imports | Parses your own Instagram JSON/HTML/ZIP export into liked-post, commented-post, comment-text and timestamp records |
+| 🧬 URL engine | Normalisation, tracking-parameter stripping, deduplication, validation, confidence scoring, confirmed/probable/unverified split |
+| 🗄️ Storage | SQLite scan history, URLs, sources, queries, imports and comment records; resumable scans |
+| 📄 Reporting | Offline dark-theme HTML dashboard, CSV, JSON, TXT and per-category link files |
+| 🌐 Live web dashboard | FastAPI UI on `127.0.0.1:8080`, responsive dark/light themes, no CDN or inline script |
+| ⚡ Live progress | WebSocket events for stages, queries, URLs, reports and terminal state, with polling fallback |
+| ⏯️ Scan control | Start, pause, resume and cancel background scans; paused scans survive a restart |
+| 🔎 Evidence browser | Search, facets, sorting, pagination, duplicate metrics, clickable source URLs and verification badges |
+| 📥 Downloads | Individual artifacts, complete ZIP bundle, and HTML/JSON/CSV/TXT exports |
+| ⚙️ Operations | Settings editor, API-key masking, `/proc`-based system monitor, version page and GitHub update check |
+| 🔐 Access control | Localhost by default; a generated token is mandatory for any non-loopback bind |
+| 🛡️ Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials |
 
-## Requirements
+<a id="how-it-works"></a>
+
+## 🧭 How it works
+
+```mermaid
+flowchart LR
+    U["👤 Username / dork"] --> S["🧠 Scanner + modules"]
+    P["🔎 Public search providers<br/>DuckDuckGo · Bing · Mojeek · Google CSE · Brave · SerpAPI · manual"] --> S
+    S --> N["🧬 Normalise, de-duplicate,<br/>classify & score"]
+    N --> D[("🗄️ SQLite<br/>scans · URLs · sources · queries")]
+    N --> R["📄 HTML · CSV · JSON · TXT<br/>+ per-category link files"]
+    S --> W["⚡ WebSocket progress"]
+    W --> UI["🌐 Local FastAPI dashboard"]
+    D --> UI
+    R --> UI
+    C["⌨️ Typer CLI + Rich menu"] --> S
+```
+
+Every interface uses the same deterministic pipeline. The dashboard does not
+re-implement collection or storage; it starts the existing `Scanner` in a
+background task, streams its events, and reads the same SQLite records and
+reports. That is why CLI scans appear instantly in web history and vice versa.
+
+<a id="requirements"></a>
+
+## 🧰 Requirements
 
 - Python **3.10+**
 - Linux (Kali, Debian, Ubuntu, Arch) or Termux on Android
@@ -113,9 +197,13 @@ Runtime dependencies are listed in [`requirements.txt`](requirements.txt):
 `websockets`, `python-multipart` (plus `tomli` on Python 3.10). No database
 server, Node.js, browser automation or cloud service is required.
 
-## Installation
+<a id="installation"></a>
 
-### Kali Linux / Debian / Ubuntu
+## 📦 Installation
+
+<a id="kali-linux--debian--ubuntu"></a>
+
+### 🐉 Kali Linux / Debian / Ubuntu
 
 ```bash
 git clone https://github.com/mrdineshpathro/InstaTrace.git
@@ -130,7 +218,9 @@ The installer creates a virtual environment, installs dependencies, installs the
 package in editable mode, creates `results/`, `database/` and
 `config/config.toml`, and links the `instatrace` command.
 
-### Termux (Android)
+<a id="termux-android"></a>
+
+### 📱 Termux (Android)
 
 ```bash
 pkg install git
@@ -144,7 +234,9 @@ environment, installs the CLI into `$PREFIX/bin` and prints how to open reports.
 Run `termux-setup-storage` if you want to copy `report.html` to shared storage
 and open it in a mobile browser.
 
-### Manual / virtualenv
+<a id="manual--virtualenv"></a>
+
+### 🐍 Manual / virtualenv
 
 ```bash
 python3 -m venv .venv
@@ -155,9 +247,13 @@ pip install -e .            # provides the `instatrace` command
 python3 main.py --help
 ```
 
-## Quick start
+<a id="quick-start"></a>
 
-### Live web dashboard
+## 🚀 Quick start
+
+<a id="live-web-dashboard"></a>
+
+### 🌐 Live web dashboard
 
 ```bash
 instatrace web                 # prints http://127.0.0.1:8080 and serves it
@@ -175,7 +271,9 @@ Enter a username, choose modules/engines/depth, and start a scan. Progress
 streams over a WebSocket; pause, resume, cancel, filter and download from the
 same page. Full guide: [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md).
 
-### Interactive menu
+<a id="interactive-menu"></a>
+
+### 🎛️ Interactive menu
 
 ```bash
 instatrace
@@ -201,7 +299,9 @@ Every scan prompts for the username, search engine(s), depth, output format and
 output directory. Depth maps to results per query: `quick` 10, `standard` 20,
 `deep` 30, `max` 50.
 
-### CLI mode
+<a id="cli-mode"></a>
+
+### ⌨️ CLI mode
 
 ```bash
 instatrace scan --username example
@@ -222,7 +322,9 @@ instatrace providers                                 # show provider readiness
 If `--username` is omitted on a terminal, InstaTrace prompts for it. Usernames
 may be supplied as `example`, `@example` or a full profile URL.
 
-## Modules
+<a id="modules"></a>
+
+## 🧩 Modules
 
 | Module | Offline | Description |
 | --- | --- | --- |
@@ -242,7 +344,9 @@ may be supplied as `example`, `@example` or a full profile URL.
 Select modules with repeated or comma-separated `--module` values:
 `-m posts -m reels`, `-m posts,reels`, `-m dorks`, `-m all`.
 
-## Generated dorks
+<a id="generated-dorks"></a>
+
+## 🔍 Generated dorks
 
 InstaTrace renders these templates (plus a few variants) for the supplied
 username:
@@ -276,7 +380,9 @@ site:instagram.com "USERNAME" hashtag
 engine URLs for each selected provider. Use them manually in a browser, or feed
 a saved results page back with `instatrace extract`.
 
-## Search providers
+<a id="search-providers"></a>
+
+## 🛰️ Search providers
 
 | Provider | Key required | Notes |
 | --- | --- | --- |
@@ -293,7 +399,9 @@ cookies. When a provider returns a challenge, the query is recorded as
 `blocked`, the scan continues, and the HTML report and `scan.log` explain what
 happened.
 
-### API keys
+<a id="api-keys"></a>
+
+### 🔑 API keys
 
 Environment variables take priority over the config file:
 
@@ -318,7 +426,9 @@ serpapi_key = ""
 `instatrace config --init` writes this file with `0600` permissions. Keys are
 never written to reports and are masked by `instatrace config --show`.
 
-### When an engine blocks you
+<a id="when-an-engine-blocks-you"></a>
+
+### 🚧 When an engine blocks you
 
 1. Add an API key for Google, Brave or SerpAPI (most reliable).
 2. Switch engines: `--engine mojeek` or `--engine bing`.
@@ -327,7 +437,9 @@ never written to reports and are masked by `instatrace config --show`.
 5. Use `--engine manual`, open the generated dork URLs yourself, then import
    the URLs with `instatrace extract`.
 
-### Manual mode
+<a id="manual-mode"></a>
+
+### 🖐️ Manual mode
 
 ```bash
 instatrace scan --username example --engine manual -m dorks
@@ -342,7 +454,9 @@ instatrace extract --username example --text "https://www.instagram.com/p/ABC123
 instatrace extract --username example --file ~/Downloads/results.html
 ```
 
-## Authorized likes and comments history
+<a id="authorized-likes-and-comments-history"></a>
+
+## 📤 Authorized likes and comments history
 
 A complete likes/comments history exists **only** in the account owner's own
 export. No search engine can provide another account's interactions. InstaTrace
@@ -372,7 +486,9 @@ Imports are attached to the latest scan for that username (or a new
 import-only scan when none exists), and the report is regenerated without
 archiving your existing results.
 
-## Output layout
+<a id="output-layout"></a>
+
+## 🗂️ Output layout
 
 ```
 InstaTrace/
@@ -411,7 +527,9 @@ InstaTrace/
 Previous scans are moved to `results/USERNAME/archive/<UTC timestamp>/` before a
 new scan writes its files, so earlier evidence is never overwritten.
 
-## The offline HTML report
+<a id="the-offline-html-report"></a>
+
+## 📄 The offline HTML report
 
 `report.html` is fully offline and self-contained — no CDN, fonts, analytics or
 network calls.
@@ -434,7 +552,9 @@ any device.
 A complete fictional example lives in
 [`examples/sample_report/report.html`](examples/sample_report/report.html).
 
-## The live web dashboard
+<a id="the-live-web-dashboard"></a>
+
+## 🌐 The live web dashboard
 
 `instatrace web` serves a same-origin FastAPI dashboard at
 `http://127.0.0.1:8080`. It runs the existing scanner in a background asyncio
@@ -459,7 +579,58 @@ forces token authentication (`Authorization: Bearer`, `X-InstaTrace-Token`,
 [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the API map, security model
 and troubleshooting.
 
-## Confidence and verification
+### 🖥️ Dashboard at a glance
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────┐
+│  ◈ INSTATRACE OSINT   v2.0.0                         CPU 12%  RAM 41%  DISK 58% │
+├──────────────┬───────────────────────────────────────────────────────────────┤
+│  ◈ Overview   │  New discovery scan                    ● LIVE                 │
+│  ⌁ Results  5 │  @ cyber_owl_demo   [profile] [posts] [reels] [mentions]      │
+│  ▤ History    │  engines: [manual] [duckduckgo] [bing]  depth: [standard]     │
+│  ⌕ Queries    │  ▶ Start scan   ✦ Preview dorks                               │
+│  ❝ Comments   ├───────────────────────────────────────────────────────────────┤
+│  ⚙ Settings   │  ACTIVE SCAN  @cyber_owl_demo        RUNNING   00:42          │
+│  ⓘ Version    │  [██████████████░░░░░░░░░░] 58%   23 / 40 queries   17 URLs   │
+│               │  module: posts · querying public indexes…                      │
+│               │  ✓ Connector ready  →  4 hits, 2 new URLs                      │
+├──────────────┴───────────────────────────────────────────────────────────────┤
+│  5 URLs · 3 confirmed · 2 unverified    [Files] [Download all] [HTML][JSON][CSV][TXT] │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+The real dashboard adds a live event log, search/filter facets, sortable tables,
+source attribution, import upload, settings and a system/version view. See
+[`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the complete tour.
+
+<a id="web-api-map"></a>
+
+## 🔌 Web API map
+
+The dashboard is also an API. All routes are same-origin and protected by the
+dashboard token when authentication is enabled. Interactive docs live at
+`/api/docs`; the schema is `/api/openapi.json`.
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/bootstrap` | App metadata, providers, modules, recent scans and system snapshot |
+| `POST` | `/api/scans` | Start a scan (`username`, `modules`, `engines`, `depth`, `formats`) |
+| `GET` | `/api/scans/{id}/results` | Search, filter, sort and paginate evidence |
+| `GET` | `/api/scans/{id}/queries` / `comments` / `files` | Query log, comment records, artifacts |
+| `GET` | `/api/scans/{id}/export/{fmt}` | Download `html`, `json`, `csv` or `txt` |
+| `GET` | `/api/scans/{id}/download/{artifact}` | Download one report artifact |
+| `GET` | `/api/scans/{id}/bundle` | ZIP of all artifacts plus a fresh JSON export |
+| `POST` | `/api/scans/{id}/pause` / `resume` / `cancel` | Control a managed scan |
+| `POST` | `/api/imports` | Upload an authorized likes/comments export |
+| `GET` / `PUT` | `/api/settings` | Read/update rate limits, providers, keys and token |
+| `GET` | `/api/system` / `version` / `updates/check` | Monitoring, build info and release check |
+| `WS` | `/api/ws/jobs/{job_id}` | Snapshot + live progress events |
+
+Full parameters, status codes and examples: [`docs/WEB_DASHBOARD.md#api-map`](docs/WEB_DASHBOARD.md#api-map).
+
+<a id="confidence-and-verification"></a>
+
+## 🎯 Confidence and verification
 
 | Verdict | When | Score |
 | --- | --- | --- |
@@ -474,7 +645,9 @@ authorized export produces confirmed comment records. Missing data is never
 invented — a private profile is labelled private, a deleted post is labelled
 unavailable.
 
-## Database and resuming scans
+<a id="database-and-resuming-scans"></a>
+
+## 🗄️ Database and resuming scans
 
 SQLite stores `scans`, `urls`, `scan_urls`, `sources`, `queries`, `imports`,
 `imported_comments` and `profiles` (see `instatrace/database.py`). Each URL is
@@ -491,7 +664,9 @@ If a scan is interrupted (Ctrl+C, dropped connection, device reboot), the next
 `--resume` run continues the same scan: completed queries are skipped, already
 stored URLs are kept, and the report is rewritten from the database.
 
-## Configuration
+<a id="configuration"></a>
+
+## ⚙️ Configuration
 
 `instatrace config --init` creates `config/config.toml` (mode `0600`):
 
@@ -540,7 +715,9 @@ instatrace config --set search.default_depth=deep
 instatrace config --set general.rate_limit=0.5
 ```
 
-## Plugins
+<a id="plugins"></a>
+
+## 🧩 Plugins
 
 Drop a Python file into `modules/` that exports `MODULE` (a `BaseModule`
 instance or subclass) or `MODULES`. It becomes selectable as
@@ -570,7 +747,9 @@ A working example ships as [`modules/reddit_mentions.py`](modules/reddit_mention
 Plugins are local Python and execute with your permissions — only install ones
 you trust.
 
-## Command reference
+<a id="command-reference"></a>
+
+## ⌨️ Command reference
 
 | Command | Purpose |
 | --- | --- |
@@ -591,7 +770,9 @@ you trust.
 
 Global help: `instatrace --help`, and `instatrace <command> --help` for options.
 
-## Exit codes
+<a id="exit-codes"></a>
+
+## 🚦 Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -600,7 +781,9 @@ Global help: `instatrace --help`, and `instatrace <command> --help` for options.
 | `2` | Invalid input (username, output format, missing scan, missing file) |
 | `130` | Interrupted by Ctrl+C (resume with `--resume`) |
 
-## Security model
+<a id="security-model"></a>
+
+## 🔐 Security model
 
 - **Read-only collection.** No Instagram password, cookie or login flow is ever
   requested. The dashboard's own access token protects remote access; it is not
@@ -623,7 +806,9 @@ Global help: `instatrace --help`, and `instatrace <command> --help` for options.
 Read [`docs/ETHICS.md`](docs/ETHICS.md) and [`SECURITY.md`](SECURITY.md) before
 using InstaTrace in a professional engagement.
 
-## Development and testing
+<a id="development-and-testing"></a>
+
+## 🧪 Development and testing
 
 ```bash
 python3 -m venv .venv
@@ -633,6 +818,14 @@ pip install -e .
 pytest -q
 ruff check .
 ```
+
+| Check | Command | Status |
+| :--- | :--- | :---: |
+| Lint | `ruff check .` | ✅ clean |
+| Tests | `pytest -q` | ✅ 211 passed |
+| JS syntax | `node --check instatrace/web/static/app.js` | ✅ clean |
+| Package build | `python -m build` | ✅ wheel + sdist |
+| Web smoke | `instatrace web --help` + TestClient | ✅ dashboard shell + assets |
 
 The test suite is fully offline: HTTP is mocked with
 `httpx.MockTransport`, fixtures cover search HTML, profile JSON/HTML and sample
@@ -646,7 +839,9 @@ Regenerate the synthetic example report any time:
 python3 scripts/make_sample_report.py
 ```
 
-## Project structure
+<a id="project-structure"></a>
+
+## 🏗️ Project structure
 
 ```
 instatrace/
@@ -680,7 +875,9 @@ scripts/              # helper to regenerate the sample report
 tests/                # pytest suite + fixtures
 ```
 
-## Troubleshooting
+<a id="troubleshooting"></a>
+
+## 🩺 Troubleshooting
 
 See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md). Common cases:
 
@@ -695,7 +892,9 @@ See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md). Common cases:
 | Report won't open on Termux | `termux-setup-storage` then copy to `~/storage/downloads` |
 | Resume finds nothing | Only scans with status `running`/`interrupted`/`partial` are resumable; use `instatrace history` to check |
 
-## FAQ
+<a id="faq"></a>
+
+## ❓ FAQ
 
 **Does InstaTrace log in or scrape private accounts?**
 No. It only calls public, unauthenticated endpoints and public search engines.
@@ -716,14 +915,52 @@ No. All output is local; there is no telemetry.
 **Is this affiliated with Instagram or Meta?**
 No. InstaTrace is an independent, unaffiliated open-source project.
 
-## Legal and ethical use
+<a id="contributing"></a>
+
+## 🤝 Contributing
+
+Contributions are welcome — especially provider parsers, documentation, test
+fixtures and accessibility improvements.
+
+```bash
+git clone https://github.com/mrdineshpathro/InstaTrace.git
+cd InstaTrace
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pip install -e .
+pytest -q && ruff check .
+```
+
+Please read [`CONTRIBUTING.md`](CONTRIBUTING.md), keep tests offline (mock HTTP),
+never add Instagram authentication or CAPTCHA bypassing, and describe the
+authorization context for any new collection feature. Security issues go through
+the private advisory flow in [`SECURITY.md`](SECURITY.md), not public issues.
+
+<a id="legal-and-ethical-use"></a>
+
+## ⚖️ Legal and ethical use
 
 Use InstaTrace only for authorized security research, journalism, brand
 protection, or auditing your own footprint, and comply with local law, Instagram's
 terms, and your engagement scope. You are responsible for what you collect.
 See [`docs/ETHICS.md`](docs/ETHICS.md).
 
-## License
+<a id="support"></a>
+
+## 💖 Support
+
+If InstaTrace saves you time:
+
+- ⭐ Star the repository and share it with your security community
+- 🐛 Report reproducible bugs with the issue template
+- 💡 Suggest providers or workflow improvements
+- ☕ [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
+
+**Stay ethical. Happy researching.** 🕵️‍♂️
+
+<a id="license"></a>
+
+## 📜 License
 
 MIT © 2026 [Dinesh Pathro](https://github.com/mrdineshpathro). See
 [`LICENSE`](LICENSE).
