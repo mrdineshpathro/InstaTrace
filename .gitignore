@@ -1,0 +1,41 @@
+# --- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.Python
+
+# --- Tooling ------------------------------------------------------------
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# --- InstaTrace local state ---------------------------------------------
+# Scan output is personal data: never commit it.
+/results/**
+!/results/.gitkeep
+/database/*
+!/database/.gitkeep
+# Real configuration can contain API keys.
+/config/config.toml
+
+# --- Editors / OS -------------------------------------------------------
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# --- Scratch ------------------------------------------------------------
+*.log
+!examples/sample_report/scan.log

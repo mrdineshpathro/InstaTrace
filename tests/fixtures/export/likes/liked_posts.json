@@ -1,0 +1,37 @@
+{
+  "likes_media_likes": [
+    {
+      "title": "demo_creator",
+      "media_list_data": [],
+      "string_list_data": [
+        {
+          "href": "https://www.instagram.com/p/DEMOpost001/",
+          "timestamp": 1717243200,
+          "value": "demo_creator"
+        }
+      ]
+    },
+    {
+      "title": "another_demo",
+      "media_list_data": [],
+      "string_list_data": [
+        {
+          "href": "https://www.instagram.com/reel/DEMOreel002/",
+          "timestamp": 1717329600,
+          "value": "another_demo"
+        }
+      ]
+    },
+    {
+      "title": "duplicate",
+      "media_list_data": [],
+      "string_list_data": [
+        {
+          "href": "https://www.instagram.com/p/DEMOpost001/?igshid=tracking",
+          "timestamp": 1717243200,
+          "value": "duplicate"
+        }
+      ]
+    }
+  ]
+}

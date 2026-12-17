@@ -1,0 +1,8 @@
+2026-01-17 09:00:00 INFO    === InstaTrace scan #1 for @cyber_owl_demo ===
+2026-01-17 09:00:00 INFO    SYNTHETIC DEMO DATA — fictional account, non-existent URLs.
+2026-01-17 09:00:01 INFO    --- module profile ---
+2026-01-17 09:00:02 INFO    Profile @cyber_owl_demo: ok
+2026-01-17 09:00:03 INFO    [duckduckgo] site:instagram.com "cyber_owl_demo" → 2 hits, 1 new URLs
+2026-01-17 09:00:05 INFO    [mojeek] site:instagram.com/p/ "cyber_owl_demo" → blocked: CAPTCHA
+2026-01-17 09:00:06 INFO    Module 'liked' finished: ok
+2026-01-17 09:00:07 INFO    Scan #1 finished with status completed
