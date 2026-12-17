@@ -175,7 +175,7 @@ class Database:
     @property
     def connection(self) -> sqlite3.Connection:
         if self._conn is None:
-            self._conn = sqlite3.connect(str(self.path), timeout=30.0)
+            self._conn = sqlite3.connect(str(self.path), timeout=30.0, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA foreign_keys = ON")
             self._conn.execute("PRAGMA journal_mode = WAL")
@@ -347,7 +347,14 @@ class Database:
         )
 
     def find_resumable_scan(self, username: str) -> sqlite3.Row | None:
-        return self.latest_scan(username, statuses=("running", "interrupted", "partial"))
+        return self.latest_scan(username, statuses=("running", "interrupted", "partial", "paused"))
+
+    def set_scan_status(self, scan_id: int, status: str, *, finish: bool = False) -> None:
+        """Update only the lifecycle status (used by the web control plane)."""
+        fields: dict[str, Any] = {"status": status}
+        if finish:
+            fields["finished_at"] = isoformat(utcnow())
+        self.update_scan(scan_id, **fields)
 
     def mark_stale_scans(self, username: str | None = None) -> int:
         """Flag scans left ``running`` by a crash as ``interrupted``."""

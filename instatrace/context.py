@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +13,7 @@ from typing import Any
 import httpx
 
 from .config import DEPTHS, AppConfig
+from .control import ScanCancelled, ScanControl, ScanProgress
 from .database import Database
 from .dorks import render_queries
 from .extract import DiscoveredURL, discover_from_hit
@@ -87,6 +89,9 @@ class ScanContext:
     logger: logging.Logger
     emit: EventEmitter = _noop_emit
     outcomes: list[ModuleOutcome] = field(default_factory=list)
+    control: ScanControl | None = None
+    progress: ScanProgress | None = None
+    _last_progress_emit: float = 0.0
 
     # --------------------------------------------------------------- helpers
     def log(self, message: str, level: int = logging.INFO) -> None:
@@ -122,14 +127,53 @@ class ScanContext:
             return outcome
         return await self.run_queries(module, queries)
 
+    async def _checkpoint(self, module: str = "") -> None:
+        """Cooperative pause/cancel point used between every batch of queries."""
+        if self.control is None:
+            return
+        try:
+            await self.control.checkpoint()
+        except ScanCancelled:
+            if self.progress is not None:
+                self.progress.state = "cancelled"
+                self.progress.current_module = module or self.progress.current_module
+            raise
+
+    def _emit_progress(self, *, force: bool = False, message: str = "") -> None:
+        if self.progress is None:
+            return
+        now = time.monotonic()
+        if not force and (now - self._last_progress_emit) < 0.25:
+            return
+        self._last_progress_emit = now
+        if message:
+            self.progress.last_message = message
+        self.progress.state = "running" if not (self.control and self.control.paused) else "paused"
+        data = self.progress.snapshot()
+        data["scan_id"] = self.scan_id
+        data["username"] = self.username
+        self.emit("progress", message or "Scan progress updated", data)
+
+    def _advance(self, module: str, *, message: str = "") -> None:
+        if self.progress is None:
+            return
+        self.progress.queries_done += 1
+        self.progress.current_module = module or self.progress.current_module
+        self._emit_progress(message=message)
+
     async def run_queries(self, module: str, queries: list[str]) -> ModuleOutcome:
-        """Run an explicit list of search queries across the configured engines."""
+        """Run an explicit list of search queries across the configured engines.
+
+        Queries are executed in small batches so pause and cancel requests take
+        effect quickly instead of waiting for every in-flight request.
+        """
         outcome = ModuleOutcome(name=module)
         if not queries:
             outcome.status = "skipped"
             outcome.note(f"No queries supplied for module '{module}'.")
             return outcome
 
+        await self._checkpoint(module)
         completed: set[tuple[str, str]] = (
             self.db.completed_queries(self.scan_id) if self.options.resume else set()
         )
@@ -150,10 +194,12 @@ class ScanContext:
                         error="Manual mode: open the dork URL in a browser.",
                     )
                     manual_notes.append(f"[{provider.name}] {query} → {provider.dork_url(query)}")
+                    self._advance(module, message=f"Manual dork prepared: {query}")
                 continue
             for query in queries:
                 if (provider.name, query) in completed:
                     self.log(f"Resuming: skipping completed query [{provider.name}] {query}")
+                    self._advance(module, message=f"Already completed: {query}")
                     continue
                 tasks.append((provider, query))
 
@@ -168,6 +214,7 @@ class ScanContext:
             if outcome.status == "ok":
                 self.log(f"Module {module}: no pending queries (all completed already).")
                 outcome.note("All queries were already completed for this scan.")
+            self._emit_progress(force=True, message=f"Module {module} has no pending queries")
             return outcome
 
         semaphore = asyncio.Semaphore(max(1, self.config.concurrency))
@@ -187,43 +234,54 @@ class ScanContext:
                     )
                 return provider, query, result
 
-        results = await asyncio.gather(*(execute(provider, query) for provider, query in tasks))
+        batch_size = max(1, self.config.concurrency)
+        for offset in range(0, len(tasks), batch_size):
+            await self._checkpoint(module)
+            batch = tasks[offset : offset + batch_size]
+            results = await asyncio.gather(*(execute(provider, query) for provider, query in batch))
 
-        for provider, query, result in results:
-            outcome.queries += 1
-            self.db.record_query(
-                self.scan_id,
-                engine=provider.name,
-                module=module,
-                query=query,
-                status=result.status,
-                result_count=result.count,
-                error=result.error,
-            )
-            if result.status in {"error", "blocked"}:
-                outcome.failed_queries += 1
-                outcome.note(f"[{provider.name}] {result.status}: {result.error}")
-                self.warn(f"{provider.name}: {result.status} for '{query}'", engine=provider.name)
-                self.log(f"[{provider.name}] {query} → {result.status}: {result.error}")
-                continue
+            for provider, query, result in results:
+                await self._checkpoint(module)
+                outcome.queries += 1
+                self.db.record_query(
+                    self.scan_id,
+                    engine=provider.name,
+                    module=module,
+                    query=query,
+                    status=result.status,
+                    result_count=result.count,
+                    error=result.error,
+                )
+                if result.status in {"error", "blocked"}:
+                    outcome.failed_queries += 1
+                    outcome.note(f"[{provider.name}] {result.status}: {result.error}")
+                    self.warn(f"{provider.name}: {result.status} for '{query}'", engine=provider.name)
+                    self.log(f"[{provider.name}] {query} → {result.status}: {result.error}")
+                    self._advance(module, message=f"[{provider.name}] {result.status}: {query}")
+                    continue
 
-            hits: list[SearchHit] = result.hits
-            added = 0
-            for hit in hits:
-                items = discover_from_hit(hit, self.username, module=module)
-                added += await self.add_urls(items, module)
-            outcome.discovered += added
-            self.log(f"[{provider.name}] {query} → {len(hits)} hits, {added} new URLs")
-            self.emit(
-                "query",
-                f"[{provider.name}] {query} → {len(hits)} hits, {added} new URLs",
-                {"engine": provider.name, "query": query, "hits": len(hits), "new": added},
-            )
+                hits: list[SearchHit] = result.hits
+                added = 0
+                for hit in hits:
+                    items = discover_from_hit(hit, self.username, module=module)
+                    added += await self.add_urls(items, module)
+                outcome.discovered += added
+                self.log(f"[{provider.name}] {query} → {len(hits)} hits, {added} new URLs")
+                self.emit(
+                    "query",
+                    f"[{provider.name}] {query} → {len(hits)} hits, {added} new URLs",
+                    {"engine": provider.name, "query": query, "hits": len(hits), "new": added},
+                )
+                self._advance(
+                    module,
+                    message=f"[{provider.name}] {query} → {len(hits)} hits, {added} new URLs",
+                )
 
         if outcome.queries and outcome.failed_queries == outcome.queries:
             outcome.status = "failed"
         elif outcome.failed_queries:
             outcome.status = "partial"
+        self._emit_progress(force=True, message=f"Module {module} finished")
         return outcome
 
     # ------------------------------------------------------------------ URLs
@@ -235,6 +293,9 @@ class ScanContext:
             _url_id, is_new = self.db.add_url(self.scan_id, self.username, item)
             if is_new:
                 created += 1
+        if created and self.progress is not None:
+            self.progress.urls += created
+            self._emit_progress(message=f"{created} new URL(s) stored")
         return created
 
     def record_import(self, result: ImportResult) -> int:

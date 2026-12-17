@@ -6,6 +6,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
+from instatrace import __version__
 from instatrace.cli import app
 
 from .conftest import load_fixture
@@ -24,15 +25,35 @@ def paths(tmp_path: Path) -> tuple[str, str]:
 def test_version_flag(tmp_path: Path) -> None:
     result = runner.invoke(app, ["--version"], env=cli_env(tmp_path))
     assert result.exit_code == 0
-    assert "1.0.0" in result.output
+    assert __version__ in result.output
+    assert __version__ == "2.0.0"
     assert "Dinesh Pathro" in result.output
 
 
 def test_help_lists_commands(tmp_path: Path) -> None:
     result = runner.invoke(app, ["--help"], env=cli_env(tmp_path))
     assert result.exit_code == 0
-    for command in ("scan", "dorks", "import", "history", "report", "export", "config"):
+    for command in ("scan", "dorks", "import", "history", "report", "export", "config", "web"):
         assert command in result.output
+
+
+def test_web_command_invokes_dashboard(tmp_path: Path, monkeypatch) -> None:
+    recorded: dict[str, object] = {}
+
+    def fake_serve(config, **kwargs):
+        recorded["config"] = config
+        recorded.update(kwargs)
+
+    monkeypatch.setattr("instatrace.web.app.serve", fake_serve)
+    result = runner.invoke(
+        app,
+        ["web", "--host", "127.0.0.1", "--port", "9091", "--open"],
+        env=cli_env(tmp_path),
+    )
+    assert result.exit_code == 0, result.output
+    assert recorded["host"] == "127.0.0.1"
+    assert recorded["port"] == 9091
+    assert recorded["open_browser"] is True
 
 
 def test_dorks_command(tmp_path: Path) -> None:

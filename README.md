@@ -11,7 +11,7 @@
 |___|_| \_|____/ |_/_/   \_\_| |_| \_\/_/   \_\____|_____|
 ```
 
-**Version 1.0.0** · Developer: **Dinesh Pathro**
+**Version 2.0.0** · Developer: **Dinesh Pathro**
 GitHub: [github.com/mrdineshpathro](https://github.com/mrdineshpathro) ·
 Instagram: [@mr_dineshpatro](https://www.instagram.com/mr_dineshpatro) ·
 Support: [buymeacoffee.com/mrdineshpathro](https://buymeacoffee.com/mrdineshpathro)
@@ -23,6 +23,13 @@ discovers publicly indexed Instagram URLs (profiles, posts, Reels, mentions,
 comment snippets, hashtags), extracts and validates every URL, and stores the
 result in a SQLite database plus a self-contained HTML dashboard, CSV, JSON and
 plain-text link lists.
+
+Version 2.0 adds a **local live web dashboard** at `http://127.0.0.1:8080` with
+real-time WebSocket progress, pause/resume/cancel controls, a searchable and
+filterable evidence browser, authorized export upload, settings, system
+monitoring, version information and a manual update check. It is a front end to
+the same scanner and database — the CLI, reports and stored records are fully
+preserved.
 
 It is built for **authorized research, self-auditing and public digital-footprint
 analysis**. It does **not** log in to Instagram, does not use session cookies,
@@ -46,6 +53,7 @@ privacy setting.
   - [Termux (Android)](#termux-android)
   - [Manual / virtualenv](#manual--virtualenv)
 - [Quick start](#quick-start)
+  - [Live web dashboard](#live-web-dashboard)
   - [Interactive menu](#interactive-menu)
   - [CLI mode](#cli-mode)
 - [Modules](#modules)
@@ -56,7 +64,8 @@ privacy setting.
   - [Manual mode](#manual-mode)
 - [Authorized likes and comments history](#authorized-likes-and-comments-history)
 - [Output layout](#output-layout)
-- [The HTML dashboard](#the-html-dashboard)
+- [The offline HTML report](#the-offline-html-report)
+- [The live web dashboard](#the-live-web-dashboard)
 - [Confidence and verification](#confidence-and-verification)
 - [Database and resuming scans](#database-and-resuming-scans)
 - [Configuration](#configuration)
@@ -83,7 +92,14 @@ privacy setting.
 | URL engine | Normalisation, tracking-parameter stripping, deduplication, validation, confidence scoring, confirmed/probable/unverified split |
 | Storage | SQLite scan history, URLs, sources, queries, imports and comment records; resumable scans |
 | Reporting | Offline dark-theme HTML dashboard, CSV, JSON, TXT and per-category link files |
-| Safety | Read-only, unauthenticated, rate-limited, no telemetry, private local reports |
+| Live web dashboard | FastAPI UI on `127.0.0.1:8080`, responsive dark/light themes, no CDN or inline script |
+| Live progress | WebSocket events for stages, queries, URLs, reports and terminal state, with polling fallback |
+| Scan control | Start, pause, resume and cancel background scans; paused scans survive a restart |
+| Evidence browser | Search, facets, sorting, pagination, duplicate metrics, clickable source URLs and verification badges |
+| Downloads | Individual artifacts, complete ZIP bundle, and HTML/JSON/CSV/TXT exports |
+| Operations | Settings editor, API-key masking, `/proc`-based system monitor, version page and GitHub update check |
+| Access control | Localhost by default; a generated token is mandatory for any non-loopback bind |
+| Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials |
 
 ## Requirements
 
@@ -93,7 +109,9 @@ privacy setting.
 - No browser automation, no Instagram credentials, no paid service required
 
 Runtime dependencies are listed in [`requirements.txt`](requirements.txt):
-`httpx`, `beautifulsoup4`, `rich`, `typer`, `jinja2` (plus `tomli` on Python 3.10).
+`httpx`, `beautifulsoup4`, `rich`, `typer`, `jinja2`, `fastapi`, `uvicorn`,
+`websockets`, `python-multipart` (plus `tomli` on Python 3.10). No database
+server, Node.js, browser automation or cloud service is required.
 
 ## Installation
 
@@ -139,6 +157,24 @@ python3 main.py --help
 
 ## Quick start
 
+### Live web dashboard
+
+```bash
+instatrace web                 # prints http://127.0.0.1:8080 and serves it
+instatrace web --open          # open the browser too
+```
+
+The dashboard binds to localhost by default. For deliberate remote access:
+
+```bash
+instatrace web --host 0.0.0.0
+# A random access token is generated, printed once and saved as web.token.
+```
+
+Enter a username, choose modules/engines/depth, and start a scan. Progress
+streams over a WebSocket; pause, resume, cancel, filter and download from the
+same page. Full guide: [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md).
+
 ### Interactive menu
 
 ```bash
@@ -158,6 +194,7 @@ instatrace
 10  Run all supported modules
 11  View saved reports
 12  Exit
+13  Launch the web dashboard
 ```
 
 Every scan prompts for the username, search engine(s), depth, output format and
@@ -374,7 +411,7 @@ InstaTrace/
 Previous scans are moved to `results/USERNAME/archive/<UTC timestamp>/` before a
 new scan writes its files, so earlier evidence is never overwritten.
 
-## The HTML dashboard
+## The offline HTML report
 
 `report.html` is fully offline and self-contained — no CDN, fonts, analytics or
 network calls.
@@ -396,6 +433,31 @@ any device.
 
 A complete fictional example lives in
 [`examples/sample_report/report.html`](examples/sample_report/report.html).
+
+## The live web dashboard
+
+`instatrace web` serves a same-origin FastAPI dashboard at
+`http://127.0.0.1:8080`. It runs the existing scanner in a background asyncio
+task and exposes it through JSON endpoints plus `WS /api/ws/jobs/{job_id}`.
+
+- Real-time stage/query/URL/report events with snapshot replay and polling
+  fallback
+- Start, pause, resume and cancel; only one managed job per username at a time
+- Search and faceted filters (category, verification, origin, module, status),
+  sorting, pagination and duplicate-reference metrics
+- Clickable public URLs and every recorded source (engine, query, source URL)
+- Individual artifact downloads, ZIP bundles and HTML/JSON/CSV/TXT exports
+- Authorized likes/comments upload using the same parser and persistence service
+  as the CLI
+- Settings (rate limit, concurrency, timeouts, providers, API keys, token),
+  system resource monitor, version page and manual GitHub release check
+- Dark and light responsive themes; external CSS/JS only, strict CSP
+
+The dashboard is localhost-only by default. Binding to a non-loopback interface
+forces token authentication (`Authorization: Bearer`, `X-InstaTrace-Token`,
+`?token=` or the `/login` page). See
+[`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the API map, security model
+and troubleshooting.
 
 ## Confidence and verification
 
@@ -456,11 +518,19 @@ google_api_key = ""
 google_cx = ""
 brave_api_key = ""
 serpapi_key = ""
+
+[web]
+host = "127.0.0.1"      # non-loopback binds require a token
+port = 8080
+token = ""              # generated and saved for remote binds
+open_browser = false
 ```
 
 Environment overrides: `INSTATRACE_HOME`, `INSTATRACE_CONFIG`,
 `INSTATRACE_OUTPUT_DIR`, `INSTATRACE_DB`, `INSTATRACE_PROVIDERS`,
-`INSTATRACE_DEPTH`, `INSTATRACE_PROXY`, plus the four API-key variables above.
+`INSTATRACE_DEPTH`, `INSTATRACE_PROXY`, `INSTATRACE_WEB_HOST`,
+`INSTATRACE_WEB_PORT`, `INSTATRACE_WEB_TOKEN`,
+`INSTATRACE_WEB_OPEN_BROWSER`, plus the four API-key variables above.
 
 Inspect or update one value without editing files by hand:
 
@@ -504,8 +574,9 @@ you trust.
 
 | Command | Purpose |
 | --- | --- |
-| `instatrace` | Interactive 12-option menu |
+| `instatrace` | Interactive 13-option menu |
 | `instatrace menu` | Same menu |
+| `instatrace web [--host H] [--port P] [--token T] [--open]` | Launch the live dashboard (address printed) |
 | `instatrace scan -u USER [-m MODULE] [-e ENGINE] [-d DEPTH] [-f FORMAT] [-o DIR] [--resume] [--check-links] [--open] [--import-file FILE]` | Run a scan |
 | `instatrace dorks -u USER [-m MODULE] [-e ENGINE] [--open-links]` | Generate and save dorks |
 | `instatrace import --file PATH [-u USER] [--kind both\|likes\|comments]` | Parse an authorized export |
@@ -531,14 +602,16 @@ Global help: `instatrace --help`, and `instatrace <command> --help` for options.
 
 ## Security model
 
-- **Read-only and unauthenticated.** No passwords, no cookies, no session
-  tokens, no login flows.
+- **Read-only collection.** No Instagram password, cookie or login flow is ever
+  requested. The dashboard's own access token protects remote access; it is not
+  an Instagram credential.
 - **Public or authorized data only.** Private profiles, deleted posts and
   login-walled content are reported as such, never guessed.
 - **No CAPTCHA solving or evasion.** Providers that block automated access are
   recorded as blocked; the manual engine exists for a reason.
-- **Local by default.** Reports are written to disk and never uploaded. There is
-  no telemetry, no analytics and no auto-update.
+- **Local by default.** The dashboard binds to `127.0.0.1:8080`; reports are
+  written to disk and never uploaded. Non-loopback binds require a generated or
+  supplied token. There is no telemetry, no analytics and no automatic update.
 - **Private key handling.** Keys come from env vars first; config files are
   written `0600` and displayed masked.
 - **Safe file handling.** Usernames and path components are validated, files
@@ -561,7 +634,7 @@ pytest -q
 ruff check .
 ```
 
-The test suite (196 tests) is fully offline: HTTP is mocked with
+The test suite is fully offline: HTTP is mocked with
 `httpx.MockTransport`, fixtures cover search HTML, profile JSON/HTML and sample
 exports, and a fake provider exercises the whole scan pipeline including
 reports, resume and imports. GitHub Actions runs lint + tests on Python
@@ -590,7 +663,10 @@ instatrace/
 ├── intake.py         # manual URL intake
 ├── database.py       # SQLite schema and queries
 ├── report.py         # JSON/CSV/TXT/HTML report generation
-├── templates/        # Jinja2 dashboard template
+├── templates/        # Jinja2 offline report template
+├── web/              # v2 FastAPI app, API, manager, auth, UI and tests
+├── control.py        # scan pause/resume/cancel gate + progress
+├── services.py       # shared import persistence for CLI and web
 ├── plugins.py        # drop-in module loader
 ├── http.py           # async client, rate limiter, retries
 ├── config.py         # TOML config, env overrides, key handling

@@ -70,6 +70,14 @@ google_api_key = ""
 google_cx = ""
 brave_api_key = ""
 serpapi_key = ""
+
+[web]
+# Dashboard bind address and port. Localhost is the safe default.
+host = "127.0.0.1"
+port = 8080
+# Required for non-loopback binds; generated and saved by `instatrace web`.
+token = ""
+open_browser = false
 """
 
 

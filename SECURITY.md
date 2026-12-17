@@ -4,6 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
+| 2.0.x | ✅ |
 | 1.0.x | ✅ |
 
 ## Reporting a vulnerability
@@ -30,7 +31,8 @@ In scope:
 - path traversal (usernames, archive extraction, report filenames),
 - unsafe deserialisation or command execution from imported data or plugins,
 - SSRF or request-redirect abuse in URL handling,
-- XSS in the generated HTML report,
+- XSS in the generated HTML report or web dashboard,
+- bypass of dashboard authentication or download path confinement,
 - dependency vulnerabilities reachable through normal use.
 
 Out of scope:
@@ -45,8 +47,17 @@ Out of scope:
 
 - **No credential collection.** InstaTrace never asks for and never stores
   Instagram passwords, session cookies, tokens or 2FA codes.
-- **Unauthenticated only.** No login endpoints are called; no private content is
-  requested.
+- **No Instagram authentication.** No Instagram login endpoint, password,
+  cookie or session token is ever used; no private content is requested. The
+  dashboard's own token protects local/remote access to collected data.
+- **Dashboard access control.** Loopback binds are local-only by default.
+  Non-loopback binds require a token generated with `secrets.token_urlsafe`,
+  compared in constant time, delivered via bearer/header/query or an
+  HMAC-derived HttpOnly SameSite=Lax cookie. `/api/*` and WebSockets are
+  protected; only login, health, auth-status and static assets are public.
+- **Browser hardening.** Strict CSP (`default-src 'self'`, no inline script),
+  `X-Frame-Options: DENY`, nosniff, no-referrer, Permissions-Policy and
+  `Cache-Control: no-store` on API responses. All dynamic text is escaped in JS.
 - **Key handling.** API keys are read from environment variables first. When
   written to `config/config.toml` the file is created with mode `0600` and keys
   are masked in `instatrace config --show` output and reports.
@@ -74,3 +85,8 @@ Out of scope:
   data.
 - Delete result folders containing personal data when the engagement ends.
 - Review `modules/` before running the CLI after pulling changes.
+- Keep the dashboard on `127.0.0.1` unless you need remote access. If you expose
+  it, use `--host 0.0.0.0` so a token is enforced, place it behind a TLS reverse
+  proxy, and never share the token in screenshots or logs.
+- Treat uploaded exports and result folders as sensitive personal data; delete
+  them when the engagement ends.

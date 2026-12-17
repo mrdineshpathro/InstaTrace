@@ -10,10 +10,11 @@ from typing import Any
 
 from .config import AppConfig
 from .context import ModuleOutcome, ScanContext, ScanOptions
+from .control import ScanCancelled, ScanControl, ScanProgress
 from .database import Database
-from .dorks import DORK_MODULES, build_dorks, dorks_as_text, expand_modules
+from .dorks import DORK_MODULES, build_dorks, dorks_as_text, expand_modules, render_queries
 from .http import HttpSettings, RateLimiter, build_client
-from .models import ScanSummary
+from .models import ScanSummary, isoformat, utcnow
 from .modules import ordered_modules
 from .plugins import PluginLoadResult, load_plugins
 from .report import ReportGenerator
@@ -32,6 +33,7 @@ class ScanResult:
     files: dict[str, Path] = field(default_factory=dict)
     outcomes: list[ModuleOutcome] = field(default_factory=list)
     resumed: bool = False
+    cancelled: bool = False
     plugins: PluginLoadResult | None = None
 
     @property
@@ -55,12 +57,14 @@ class Scanner:
         config: AppConfig,
         db: Database | None = None,
         emit: Any | None = None,
+        control: ScanControl | None = None,
     ) -> None:
         self.config = config
         self._owns_db = db is None
         self.db = db or Database(config.database())
         self.db.connect()
         self.emit = emit or (lambda event, message, data=None: None)
+        self.control = control
         self.plugins: PluginLoadResult = PluginLoadResult()
         self.logger: logging.Logger = logging.getLogger("instatrace.scanner")
 
@@ -161,6 +165,41 @@ class Scanner:
         dorks_path = workspace.write_text("dorks.txt", dork_text)
         self.logger.info("Wrote %s dorks to %s", len(dork_set), dorks_path)
 
+        # Planned query count drives the deterministic progress bar in the UI.
+        total_queries = 0
+        for module in modules:
+            if module.name not in DORK_MODULES:
+                continue
+            try:
+                total_queries += len(
+                    [query for _module, query in render_queries(username, [module.name])]
+                ) * len(providers)
+            except ValueError:  # plugin modules have no dork templates
+                continue
+
+        progress = ScanProgress(
+            username=username,
+            scan_id=scan_id,
+            total_queries=total_queries,
+            modules_total=len(modules),
+            current_module=modules[0].name if modules else "",
+            current_label=modules[0].label if modules else "",
+            state="running",
+        )
+        self.emit(
+            "started",
+            f"Scan #{scan_id} started for @{username}",
+            {
+                "scan_id": scan_id,
+                "username": username,
+                "engine": ",".join(provider.name for provider in providers),
+                "depth": options.depth,
+                "modules": [module.name for module in modules],
+                "total_queries": total_queries,
+                "started_at": isoformat(utcnow()),
+            },
+        )
+
         outcomes: list[ModuleOutcome] = []
         client = build_client(HttpSettings.from_config(self.config))
         rate_limiter = RateLimiter(self.config.rate_limit, burst=max(1, self.config.concurrency))
@@ -176,18 +215,34 @@ class Scanner:
             providers=providers,
             logger=self.logger,
             emit=lambda event, message, data=None: self.emit(event, message, data or {}),
+            control=self.control,
+            progress=progress,
         )
 
+        cancelled = False
         try:
-            for module in modules:
+            for index, module in enumerate(modules):
+                if self.control is not None:
+                    await self.control.checkpoint()
+                progress.current_module = module.name
+                progress.current_label = module.label
+                progress.modules_done = index
                 self.emit(
                     "stage",
                     f"Module {module.name}: {module.label}",
-                    {"module": module.name, "label": module.label},
+                    {
+                        "module": module.name,
+                        "label": module.label,
+                        "index": index + 1,
+                        "total": len(modules),
+                        "progress": progress.snapshot(),
+                    },
                 )
                 self.logger.info("--- module %s ---", module.name)
                 try:
                     outcome = await module.run(context)
+                except ScanCancelled:
+                    raise
                 except Exception as exc:  # a broken module must not kill the scan
                     self.logger.exception("Module %s failed", module.name)
                     outcome = ModuleOutcome(name=module.name, status="failed")
@@ -195,6 +250,22 @@ class Scanner:
                     context.outcomes.append(outcome)
                     self.emit("warning", f"Module {module.name} failed: {exc}", {"module": module.name})
                 outcomes.append(outcome)
+                progress.modules_done = index + 1
+                context._emit_progress(force=True, message=f"Module {module.name} complete")
+            if self.control is not None:
+                await self.control.checkpoint()
+        except ScanCancelled:
+            cancelled = True
+            progress.state = "cancelled"
+            self.db.add_scan_note(
+                scan_id, "Scan cancelled by user; partial results are preserved and reports were generated."
+            )
+            self.logger.warning("Scan #%s cancelled by user", scan_id)
+            self.emit(
+                "cancelled",
+                "Scan cancelled; writing partial reports",
+                {"scan_id": scan_id, "progress": progress.snapshot()},
+            )
         finally:
             await client.aclose()
 
@@ -202,7 +273,12 @@ class Scanner:
         self._add_final_notes(scan_id, summary, outcomes, provider_notes)
 
         files: dict[str, Path] = {}
-        status = "completed" if any(o.status in {"ok", "partial"} for o in outcomes) else "partial"
+        if cancelled:
+            status = "cancelled"
+        elif any(o.status in {"ok", "partial"} for o in outcomes):
+            status = "completed"
+        else:
+            status = "partial"
         try:
             generator = ReportGenerator(self.config, self.db)
             files = generator.write(
@@ -232,10 +308,20 @@ class Scanner:
             summary.urls_total,
             summary.queries,
         )
+        progress.state = status
+        progress.urls = summary.urls_total
+        progress.modules_done = len(outcomes)
         self.emit(
             "finished",
             f"Scan #{scan_id} finished: {summary.urls_total} URLs discovered",
-            {"scan_id": scan_id, "status": status, "urls": summary.urls_total},
+            {
+                "scan_id": scan_id,
+                "status": status,
+                "urls": summary.urls_total,
+                "summary": summary.to_dict(),
+                "progress": progress.snapshot(),
+                "cancelled": cancelled,
+            },
         )
         workspace.close_logger()
         if self._owns_db:
@@ -248,6 +334,7 @@ class Scanner:
             files=files,
             outcomes=outcomes,
             resumed=resumed,
+            cancelled=cancelled,
             plugins=self.plugins,
         )
 
@@ -296,9 +383,10 @@ def run_scan(
     options: ScanOptions,
     db: Database | None = None,
     emit: Any | None = None,
+    control: ScanControl | None = None,
 ) -> ScanResult:
     """Synchronous wrapper around :meth:`Scanner.run`."""
-    scanner = Scanner(config, db=db, emit=emit)
+    scanner = Scanner(config, db=db, emit=emit, control=control)
     return asyncio.run(scanner.run(options))
 
 
@@ -307,8 +395,9 @@ async def run_scan_async(
     options: ScanOptions,
     db: Database | None = None,
     emit: Any | None = None,
+    control: ScanControl | None = None,
 ) -> ScanResult:
-    scanner = Scanner(config, db=db, emit=emit)
+    scanner = Scanner(config, db=db, emit=emit, control=control)
     return await scanner.run(options)
 
 

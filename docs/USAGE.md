@@ -151,3 +151,26 @@ python3 scripts/make_sample_report.py
 ```
 
 Regenerates `examples/sample_report/` from fictional data only.
+
+## 15. Live web dashboard
+
+```bash
+instatrace web                 # http://127.0.0.1:8080
+instatrace web --open
+instatrace web --port 9000
+```
+
+Use the Overview placeholder fields to start a scan. The active scan panel shows
+the current module, query count, discovered URLs, elapsed time and a live event
+log. **Pause** stops at the next checkpoint, **Resume** continues, and **Cancel**
+keeps partial evidence and writes a cancelled report. The Results view supports
+free-text search, category/verification/origin/module/status filters, sorting
+and pagination; open **Files** for individual artifacts or **Download ZIP** for a
+complete bundle. **Settings** edits the same `config/config.toml` as the CLI, and
+**Version & updates** shows build/database details, system metrics and a manual
+GitHub release check.
+
+If you bind to a non-loopback address, InstaTrace generates and prints an access
+token. Paste it into the login page or send it as
+`Authorization: Bearer <token>`. See
+[`WEB_DASHBOARD.md`](WEB_DASHBOARD.md) for the API and security details.

@@ -38,7 +38,9 @@ if a logged-out browser cannot see it, InstaTrace does not try to see it.
    private individuals, do not deanonymize, do not harass, do not dox.
 5. **Handling.** Reports may contain personal data. Store them securely, limit
    access, and delete them when the engagement ends. Do not commit `results/`
-   to Git (it is ignored by default).
+   to Git (it is ignored by default). Keep the web dashboard on `127.0.0.1`
+   unless remote access is genuinely required; if you expose it, use the
+   generated token, a TLS reverse proxy and an access-controlled network.
 6. **Accuracy.** Treat `unverified` and `probable` rows as leads. Do not present
    search snippets as verified comments or authorship. Re-verify manually before
    publishing claims.

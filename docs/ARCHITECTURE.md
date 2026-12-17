@@ -42,6 +42,25 @@ engines before a scan starts. The UI only formats data — it never performs
 network or database work. Machine-readable output (`history --json`) stays free
 of banner noise.
 
+### Web interface (`web/`)
+
+The v2 dashboard is an additional interface over the same core. `web/app.py`
+builds the FastAPI application (`create_app`), serves the Jinja2 shell and login
+page, mounts the local static assets and enforces CSP/security headers.
+`web/api.py` exposes JSON endpoints and the job WebSocket; `web/manager.py`
+owns background `ScanJob` tasks and fans events out to subscribers;
+`web/auth.py` protects everything when a token is configured; `web/settings.py`
+resolves bind/port/token; `web/system.py` and `web/updates.py` provide
+monitoring and the release check. `serve()` prints the dashboard address and
+runs uvicorn.
+
+The web layer never performs collection itself. It calls `Scanner` with a
+`ScanControl` gate and a progress-aware emit callback, reads and writes through
+the existing `Database`, and delegates imports to
+`services.store_parsed_import` — the same helper the CLI uses. Consequently a
+web-started scan is indistinguishable from a CLI scan in SQLite, reports and
+history.
+
 ### Orchestrator (`scanner.py`, `context.py`, `workspace.py`)
 
 `Scanner.run(ScanOptions)`:
@@ -56,6 +75,10 @@ of banner noise.
    exceptions so one broken provider cannot abort the scan;
 7. collects summary counters, persists actionable notes, generates reports and
    marks the scan completed/partial.
+
+`Scanner` accepts an optional `control` gate. It checkpoints before modules and
+queries, supports pause/resume/cancel, and emits richer progress events for the
+web manager. Without a gate, CLI behaviour and output are unchanged.
 
 `ScanContext` gives modules `run_dorks()`, `run_queries()`, `add_urls()`,
 `record_import()` and logging/event helpers. Concurrency is bounded by a

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -36,7 +37,6 @@ from .config import (
 from .context import ScanOptions
 from .database import Database
 from .dorks import build_dorks, dorks_as_text, expand_modules
-from .extract import build_url_record
 from .http import HttpSettings, RateLimiter, build_client
 from .importer import ImportError_, import_export, infer_username_from_filename
 from .intake import (
@@ -45,10 +45,10 @@ from .intake import (
     parse_manual_source,
     store_urls,
 )
-from .models import ImportResult, utcnow
 from .modules.url_module import check_public_url
 from .report import ReportError, ReportGenerator, regenerate
 from .scanner import Scanner, ScannerError
+from .services import store_parsed_import
 from .utils import ValidationError, scan_stamp, unique_path, validate_username
 from .workspace import ScanWorkspace
 
@@ -448,89 +448,24 @@ def _run_import(
         ui.warning(console, warning_text)
 
     with Database(config.database()) as db:
-        scan_row = db.latest_scan(target)
-        created = False
-        if scan_row is None:
-            workspace = ScanWorkspace(config.output_dir, target)
-            workspace.prepare(archive=False)
-            scan_id = db.start_scan(
-                target,
-                engine="import",
-                depth="n/a",
-                modules=["liked", "comment_import"],
-                results_dir=str(workspace.directory),
-            )
-            created = True
-        else:
-            scan_id = int(scan_row["id"])
-
-        added = 0
-        if kind in {"both", "likes"}:
-            for like in result.likes:
-                item = build_url_record(
-                    url=like.url,
-                    target=target,
-                    origin="import:liked",
-                    source_type="authorized-export",
-                    source_url=str(export_path),
-                    title=like.title or None,
-                    module="liked",
-                    discovered_at=like.timestamp or utcnow(),
-                    status="authorized",
-                )
-                if item is None:
-                    continue
-                item.notes = "Liked post imported from the account owner's Instagram export."
-                _url_id, is_new = db.add_url(scan_id, target, item)
-                added += int(is_new)
-        if kind in {"both", "comments"}:
-            stored_comments = db.add_imported_comments(
-                target,
-                [
-                    (comment.url, comment.text, comment.timestamp, str(export_path))
-                    for comment in result.comments
-                ],
-            )
-            ui.info(console, f"{stored_comments} comment records stored")
-            for comment in result.comments:
-                item = build_url_record(
-                    url=comment.url,
-                    target=target,
-                    origin="import:comments",
-                    source_type="authorized-export",
-                    source_url=str(export_path),
-                    title=comment.title or None,
-                    snippet=comment.text,
-                    module="comment_import",
-                    discovered_at=comment.timestamp or utcnow(),
-                    status="authorized",
-                )
-                if item is None:
-                    continue
-                item.notes = "Comment imported from the account owner's Instagram export."
-                _url_id, is_new = db.add_url(scan_id, target, item)
-                added += int(is_new)
-
-        filtered = ImportResult(
-            source=str(export_path),
-            export_type=result.export_type,
-            likes=result.likes if kind in {"both", "likes"} else [],
-            comments=result.comments if kind in {"both", "comments"} else [],
-            skipped=result.skipped,
-            warnings=list(result.warnings),
-            files_scanned=list(result.files_scanned),
+        stored = store_parsed_import(
+            config,
+            db,
+            target=target,
+            export_path=export_path,
+            parsed=result,
+            kind=kind,
+            formats=formats,
         )
-        db.record_import(target, filtered)
-        if created:
-            db.finish_scan(scan_id, "completed")
 
-        files = regenerate(config, db, scan_id, formats=formats)
-        summary = db.scan_summary(scan_id)
-
-    ui.success(console, f"Imported {added} new URLs and {len(filtered.comments)} comments")
-    ui.render_summary(console, summary, files.values())
-    if open_report and files.get("report.html"):
-        _open_report(Path(files["report.html"]))
+    ui.info(console, f"{stored.stored_comments} comment records stored")
+    ui.success(
+        console,
+        f"Imported {stored.added_urls} new URLs and {len(stored.result.comments)} comments",
+    )
+    ui.render_summary(console, stored.summary, stored.files.values())
+    if open_report and stored.files.get("report.html"):
+        _open_report(Path(stored.files["report.html"]))
 
 
 @app.command("history")
@@ -744,6 +679,71 @@ def extract_command(
         console.print(f"  [green]✓[/] {files.get('report.html')}")
 
 
+@app.command("web")
+def web_command(
+    host: str | None = typer.Option(
+        None, "--host", help="Bind address (default 127.0.0.1; remote binds require a token)."
+    ),
+    port: int | None = typer.Option(
+        None, "--port", "-p", help="Port for the dashboard (default 8080)."
+    ),
+    token: str | None = typer.Option(
+        None, "--token", help="Access token. Generated automatically for non-loopback binds."
+    ),
+    open_browser: bool = typer.Option(
+        False, "--open/--no-open", help="Open the dashboard in the default browser."
+    ),
+    output_dir: Path | None = typer.Option(None, "--output-dir", "-o", help="Results directory."),
+    db_path: Path | None = typer.Option(None, "--db", help="SQLite database path."),
+    config_path: Path | None = typer.Option(None, "--config", help="Config file path."),
+) -> None:
+    """Launch the local web dashboard and print its address."""
+    config = _resolve_config(config_path, output_dir, db_path)
+    if token:
+        os.environ["INSTATRACE_WEB_TOKEN"] = token
+    try:
+        from .web.app import serve
+    except ModuleNotFoundError as exc:  # pragma: no cover - optional extras missing
+        _fail(
+            "The web dashboard needs FastAPI and uvicorn. "
+            f"Install them with: pip install -e . ({exc})",
+            code=1,
+        )
+        raise
+    try:
+        serve(
+            config,
+            host=host,
+            port=port,
+            open_browser=open_browser,
+        )
+    except KeyboardInterrupt:  # pragma: no cover - Ctrl+C shutdown
+        console.print()
+        ui.info(console, "Dashboard stopped.")
+
+
+@app.command("serve", hidden=True)
+def serve_command(
+    host: str | None = typer.Option(None, "--host"),
+    port: int | None = typer.Option(None, "--port", "-p"),
+    token: str | None = typer.Option(None, "--token"),
+    open_browser: bool = typer.Option(False, "--open/--no-open"),
+    output_dir: Path | None = typer.Option(None, "--output-dir", "-o"),
+    db_path: Path | None = typer.Option(None, "--db"),
+    config_path: Path | None = typer.Option(None, "--config"),
+) -> None:
+    """Alias for ``instatrace web``."""
+    web_command(
+        host=host,
+        port=port,
+        token=token,
+        open_browser=open_browser,
+        output_dir=output_dir,
+        db_path=db_path,
+        config_path=config_path,
+    )
+
+
 @app.command("providers")
 def providers_command(
     config_path: Path | None = typer.Option(None, "--config"),
@@ -823,9 +823,25 @@ def menu_command() -> None:
     _interactive_menu(console)
 
 
+def _launch_web(console_: Console, config: AppConfig) -> None:
+    """Start the dashboard from the interactive menu."""
+    try:
+        from .web.app import serve
+    except ModuleNotFoundError:  # pragma: no cover - optional extras missing
+        ui.error(console_, "FastAPI/uvicorn are not installed. Run: pip install -e .")
+        return
+    console_.print()
+    ui.info(console_, "Starting the dashboard — press Ctrl+C to stop it and return to the menu.")
+    try:
+        serve(config)
+    except KeyboardInterrupt:  # pragma: no cover - Ctrl+C shutdown
+        console_.print()
+        ui.info(console_, "Dashboard stopped.")
+
+
 # --------------------------------------------------------- interactive menu
 def _interactive_menu(console_: Console) -> None:
-    """12-option interactive loop from the specification."""
+    """Interactive menu loop; options 1–12 match v1, option 13 opens the web UI."""
     config = _resolve_config()
     actions: dict[str, Callable[[Console], None]] = {
         "profile": lambda c: _interactive_scan(c, config, ["profile"]),
@@ -839,6 +855,7 @@ def _interactive_menu(console_: Console) -> None:
         "urls": lambda c: _interactive_urls(c, config),
         "all": lambda c: _interactive_scan(c, config, ["all"], offer_imports=True),
         "reports": lambda c: _interactive_reports(c, config),
+        "web": lambda c: _launch_web(c, config),
     }
     mapping = {key: action for key, action, _label in ui.MENU_OPTIONS}
     while True:

@@ -12,6 +12,8 @@ include pyproject.toml
 recursive-include instatrace *.py
 recursive-include instatrace/templates *.j2
 recursive-include instatrace/assets *.txt
+recursive-include instatrace/web/templates *.html
+recursive-include instatrace/web/static *.js *.css *.svg
 recursive-include docs *.md
 recursive-include examples *
 recursive-include tests *.py *.json *.html

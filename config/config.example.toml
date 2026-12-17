@@ -34,3 +34,11 @@ google_api_key = ""
 google_cx = ""
 brave_api_key = ""
 serpapi_key = ""
+
+[web]
+# The dashboard binds to localhost by default. If you deliberately expose it,
+# InstaTrace generates an access token and saves it here (mode 0600).
+host = "127.0.0.1"
+port = 8080
+token = ""
+open_browser = false

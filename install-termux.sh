@@ -15,7 +15,7 @@ cd "$SCRIPT_DIR"
 
 VENV_DIR="${INSTATRACE_VENV:-$SCRIPT_DIR/.venv}"
 
-echo "==> InstaTrace OSINT v1.0.0 · Termux installer"
+echo "==> InstaTrace OSINT v2.0.0 · Termux installer"
 
 if ! command -v pkg >/dev/null 2>&1; then
   echo "!! This script is meant for Termux. Use ./install.sh on desktop Linux." >&2
@@ -59,6 +59,7 @@ cat <<'EOF'
     instatrace                  # interactive menu
     instatrace --help
     instatrace scan -u example
+    instatrace web             # open http://127.0.0.1:8080 in your mobile browser
 
     Reports live in ./results/<username>/report.html
     Tip: run `termux-setup-storage` and copy the report to ~/storage/downloads

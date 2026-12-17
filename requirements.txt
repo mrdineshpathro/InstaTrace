@@ -6,7 +6,12 @@ beautifulsoup4>=4.12
 rich>=13.7
 typer>=0.12
 jinja2>=3.1
+fastapi>=0.115
+uvicorn>=0.30
+websockets>=12
+python-multipart>=0.0.9
 tomli>=2.0; python_version < "3.11"
 
-# Optional: nothing else is required. Google/Brave/SerpAPI access uses plain
-# HTTP with an API key supplied through environment variables.
+# The web dashboard (instatrace web) uses FastAPI, uvicorn, websockets and
+# multipart uploads. Google/Brave/SerpAPI access uses plain HTTP with an API
+# key supplied through environment variables.

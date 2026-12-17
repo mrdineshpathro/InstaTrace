@@ -21,6 +21,7 @@ from . import (
     GITHUB_URL,
     INSTAGRAM_URL,
     SUPPORT_URL,
+    WEB_DASHBOARD_URL,
     __version__,
 )
 from .config import DEPTHS, AppConfig
@@ -44,6 +45,7 @@ MENU_OPTIONS: tuple[tuple[str, str, str], ...] = (
     ("10", "all", "Run all supported modules"),
     ("11", "reports", "View saved reports"),
     ("12", "exit", "Exit"),
+    ("13", "web", "Launch the web dashboard"),
 )
 
 
@@ -89,10 +91,14 @@ def banner(console: Console | None = None, compact: bool | None = None) -> Conso
             box=box.ROUNDED,
             padding=(0, 2),
             title="[bold cyan]PUBLIC INFORMATION DISCOVERY[/]",
-            subtitle="[dim]v1.0.0 · Kali Linux · Termux[/]",
+            subtitle=f"[dim]v{__version__} · Web dashboard · Kali Linux · Termux[/]",
         )
     )
-    console.print(f"[dim italic]{DISCLAIMER}[/]\n")
+    console.print(f"[dim italic]{DISCLAIMER}[/]")
+    console.print(
+        f"[dim]Web dashboard →[/] [bold cyan]{WEB_DASHBOARD_URL}[/] "
+        "[dim](start it with: instatrace web)[/]\n"
+    )
     return console
 
 
@@ -149,6 +155,7 @@ def render_menu(console: Console) -> None:
         "all": "profile + every dork module + validation",
         "reports": "browse and open saved HTML/JSON/CSV reports",
         "exit": "leave InstaTrace",
+        "web": "launch the local web dashboard on 127.0.0.1:8080",
     }
     for key, action, label in MENU_OPTIONS:
         style = "bold red" if action == "exit" else ""

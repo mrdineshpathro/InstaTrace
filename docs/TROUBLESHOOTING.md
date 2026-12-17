@@ -281,3 +281,80 @@ from the export and are also normalised to UTC.
 Open an issue with: InstaTrace version (`instatrace --version`), OS, the command
 used, and the relevant lines from `scan.log`. Never paste API keys or personal
 exports into an issue.
+
+## Web dashboard (v2)
+
+### The browser cannot connect to `127.0.0.1:8080`
+
+Confirm the server is running and that the terminal printed the same port. Check
+for another listener with `ss -ltnp | grep 8080`; choose `--port 8081` if needed.
+Inside a container or remote VM, `127.0.0.1` refers to that machine — bind with
+`--host 0.0.0.0` and use a token, or forward the port over SSH.
+
+### The login page rejects the token
+
+Copy the token exactly from the banner or from `web.token` in
+`config/config.toml`. `INSTATRACE_WEB_TOKEN` overrides the file, so unset it if it
+contains an old value. Tokens are case-sensitive and may contain `-` and `_`.
+
+### "Remote access requires authentication" or 401 responses
+
+This is intentional. Non-loopback binds always require a token. Use the login
+page, `Authorization: Bearer <token>`, `X-InstaTrace-Token: <token>` or
+`?token=<token>`. Do not disable the check on an untrusted network.
+
+### WebSocket progress stops or the live panel freezes
+
+The UI falls back to polling and reconnects after 2.5 seconds. Reverse proxies
+must allow WebSocket upgrades (`Upgrade`/`Connection` headers). If a job no
+longer exists after a server restart, open **Scan history** and resume the paused
+scan.
+
+### Port 8080 is already in use
+
+```bash
+instatrace web --port 8081
+```
+
+or stop the previous dashboard with Ctrl+C. A stale uvicorn process can be found
+with `ss -ltnp | grep 8080`.
+
+### `ModuleNotFoundError: fastapi` / `uvicorn`
+
+The web dependencies are declared in `requirements.txt`. Activate the project
+venv and reinstall:
+
+```bash
+. .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+```
+
+### Dashboard shows no history or results
+
+The web app reads `config/config.toml` and the SQLite path resolved by it. A
+dashboard started with a different `--config`, `--db`, `--output-dir`,
+`INSTATRACE_HOME` or `INSTATRACE_DB` points at a different database. Use the same
+options as the CLI scan.
+
+### Import upload fails
+
+Only `.zip`, `.json` and `.html` Instagram exports up to 100 MB are accepted;
+the file must be non-empty and from the account owner. A CLI import is a good
+diagnostic:
+
+```bash
+instatrace import --file export.zip --username example
+```
+
+### CPU/memory shows 0% or n/a
+
+The monitor reads `/proc` on Linux/Termux and uses `psutil` when installed.
+Restricted containers may hide `/proc`; install `psutil` for a fallback or rely
+on the database/report counters instead.
+
+### Update check fails
+
+The check calls `api.github.com`; offline or rate-limited environments show the
+failure in the Version view and continue to work. There is no automatic
+download, and cached results expire after 15 minutes.

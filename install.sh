@@ -32,7 +32,7 @@ for arg in "$@"; do
   esac
 done
 
-echo "==> InstaTrace OSINT v1.0.0 installer"
+echo "==> InstaTrace OSINT v2.0.0 installer"
 echo "    project: $SCRIPT_DIR"
 
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
@@ -99,6 +99,7 @@ cat <<'EOF'
     instatrace                 # interactive menu
     instatrace --help          # all commands
     instatrace scan -u example # run a scan
+    instatrace web             # dashboard at http://127.0.0.1:8080
     source .venv/bin/activate  # or activate the environment manually
 
     Only public or explicitly authorized data. Stay ethical.
