@@ -4,6 +4,85 @@ All notable changes to InstaTrace are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [7.0.0] — 2026-12-17
+
+[Full release notes](docs/releases/v7.0.0.md)
+
+The **secure self-update system**. InstaTrace can now discover, verify, install,
+restart and roll back signed GitHub releases. Automatic installation is opt-in
+and every operation preserves local evidence, configuration and AI settings.
+
+### Added
+
+- **Updater package** (`updater/`): release checker, streaming downloader,
+  Ed25519/SHA-256 verifier, secure extractor, transactional installer, backup
+  manager, rollback manager, database migration runner, scheduler and manager.
+- **Version detection** from the centralized `VERSION` file, semantic-version
+  comparison, stable and beta channels, publication dates, changelog retrieval,
+  asset selection, compatibility checks, 15-minute metadata cache, connectivity
+  detection, GitHub error and rate-limit handling.
+- **CLI update center**: `instatrace update --check`, `update`,
+  `update --auto`, `--status`, `--history`, `--rollback`, `--channel stable|beta`,
+  `--download`, `--restore-data` and `--yes`; interactive menu option 15.
+- **Update settings** in `config/update.json`: auto-check, startup check, 24-hour
+  interval, notify, auto-download, auto-install, stable-only/beta, ask before
+  install, automatic backup, automatic rollback and retention.
+- **Web Update center**: installed/latest versions, channel, release date,
+  notes, download size, progress bar, Check/Download/Install/Restart/Rollback,
+  editable settings, backup list, update history and a notification dot/banner.
+- **Update API**: `/api/updates/check`, `center`, `progress`, `history`,
+  `settings`, `download`, `install`, `rollback` and `restart` with confirmation
+  requirements and scan-idle enforcement.
+- **17-step secure workflow**: metadata → semver → compatibility → download →
+  signature + SHA-256 → reject invalid → backup → database/config backup →
+  path validation and extraction → dependency install → migrations → staged
+  health checks → activation → activated health checks → restart marker →
+  history → automatic restore on failure.
+- **Transactional installs** with a journal written before each swap, a fixed
+  activation allow-list, plugin merging, atomic renames and interrupted-update
+  recovery at startup.
+- **Backups and rollback** under `backups/<timestamp>-v<version>/` containing
+  allow-listed code, a consistent SQLite copy, `config.toml` and `update.json`.
+  Manual rollback is code-only by default; `--restore-data` restores data.
+- **Release tooling** (`scripts/`): deterministic `tar.gz`/`zip` builder,
+  `release-manifest.json`, `SHA256SUMS`, Ed25519 signer, release-note extractor,
+  version drift check and install-package validator.
+- **GitHub Actions** release workflow gated on authorized `v*` tags: tests,
+  metadata validation, deterministic build, checksums, conditional signing,
+  asset validation, generated notes and least-privilege publishing.
+- **Documentation**: `docs/UPDATES.md`, `docs/RELEASING.md`,
+  `docs/releases/v7.0.0.md`, README update center, troubleshooting and security
+  sections.
+- **Tests** covering successful updates, failed downloads, invalid signatures,
+  corrupted packages, interrupted installs and recovery, migration failures,
+  automatic rollback, concurrent-update locking, downgrade refusal and
+  path-traversal archives.
+
+### Security
+
+- Release packages are rejected unless the detached Ed25519 signature over
+  `SHA256SUMS` and the archive SHA-256 both verify against the publisher key.
+- Release notes and repository metadata are treated as untrusted text; no shell
+  command, path or URL from them is executed.
+- No `sudo`, no silent privilege escalation, no `shell=True`.
+- Auto-install defaults to **false**; enabling it requires clearing
+  `ask_before_install` and explicit dashboard/CLI confirmation.
+- Downgrades/reinstalls, concurrent updates and installs during active scans are
+  refused.
+- `results/`, `database/`, `config/`, API keys, AI model settings, research
+  cases, reports, plugins and custom queries are never overwritten.
+
+### Changed
+
+- `instatrace --version` now reports the centralized version and cached update
+  state.
+- The dashboard **Version & updates** page keeps its system monitor and links,
+  while update controls moved to the dedicated **Update center**.
+- Runtime dependency added: `cryptography>=42` for Ed25519 verification and
+  signing.
+- Startup banner shows the installed version and update status, with the
+  developer branding and support links preserved.
+
 ## [3.0.0] — 2026-12-17
 
 [Full release notes](docs/releases/v3.0.0.md)

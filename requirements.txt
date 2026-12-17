@@ -10,6 +10,7 @@ fastapi>=0.115
 uvicorn>=0.30
 websockets>=12
 python-multipart>=0.0.9
+cryptography>=42
 tomli>=2.0; python_version < "3.11"
 
 # The web dashboard (instatrace web) uses FastAPI, uvicorn, websockets and

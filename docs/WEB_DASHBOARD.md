@@ -27,7 +27,7 @@ directory, database path and authentication state before uvicorn starts:
 
 ```
   ==================================================================
-  INSTATRACE OSINT v3.0.0 — WEB DASHBOARD
+  INSTATRACE OSINT v7.0.0 — WEB DASHBOARD
   ==================================================================
   Local address : http://127.0.0.1:8080
   Reports       : /home/you/InstaTrace/results
@@ -86,7 +86,8 @@ and blank fields in `PUT /api/settings` leave the stored key unchanged.
 | **AI engine** | Ollama status, model selection, offline analysis, source-cited findings, false-positive/duplicate review, summaries, notes, natural-language questions and dork suggestions |
 | **AI models** | Dedicated model settings page: enable/disable AI, endpoint, model, timeout, context, output, batch, CPU threads, GPU layers and unload control |
 | **Settings** | Rate limit, concurrency, timeouts, retries, default depth, TLS, proxy, providers, API keys, access token |
-| **Version & updates** | App/developer/Python/platform/database metadata, capabilities, system monitor, GitHub release check |
+| **Update center** | Installed/latest versions, channel, release notes, download size, signed-update progress, settings, history, backups and Check/Download/Install/Restart/Rollback |
+| **Version & updates** | App/developer/Python/platform/database metadata, capabilities and system monitor; update controls live in Update center |
 
 Dark and light themes are selectable at the bottom of the sidebar. The choice is
 stored in `localStorage`; no preference leaves the browser. Layout is responsive

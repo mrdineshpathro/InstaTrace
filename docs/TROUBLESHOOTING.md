@@ -355,9 +355,106 @@ on the database/report counters instead.
 
 ### Update check fails
 
-The check calls `api.github.com`; offline or rate-limited environments show the
-failure in the Version view and continue to work. There is no automatic
-download, and cached results expire after 15 minutes.
+The check calls `api.github.com`; offline environments show the failure in the
+Version/Update center and continue to work from cached state. Cached release
+metadata expires after 15 minutes. See [Secure updates](UPDATES.md).
+
+### `GitHub API rate limit reached`
+
+Unauthenticated GitHub access allows 60 requests/hour per IP. Wait for the reset
+shown in the message, or set a read-only token:
+
+```bash
+export INSTATRACE_GITHUB_TOKEN=github_pat_...
+instatrace update --check
+```
+
+The token is used only for GitHub release reads and is never logged or written
+by InstaTrace.
+
+### `No stable release with a semantic version was found`
+
+Every published release is a prerelease or has a non-semver tag. Use
+`instatrace update --channel beta` or publish a stable `vX.Y.Z` release.
+
+### `Release signature verification failed` / `checksum mismatch`
+
+Do not install. This means the downloaded bytes do not match the publisher's
+signed `SHA256SUMS`, or the release was signed with a different key. Clear the
+download and retry once:
+
+```bash
+rm -rf updates/downloads/*
+instatrace update --check
+instatrace update
+```
+
+If it fails again, report the release and verify the public key id
+(`51115764ea66a81f`) in `logs/updater.log`.
+
+### `Another update operation is already running`
+
+A check, download, install or rollback holds `updates/update.lock`. Wait for the
+current operation. Only after confirming no InstaTrace process is updating may
+you remove a stale lock:
+
+```bash
+ps aux | grep -i instatrace
+cat updates/update.lock
+rm updates/update.lock
+```
+
+### `Refusing a downgrade or reinstall`
+
+The package version is not newer than the installed version. Use
+`instatrace update --check`, or roll back deliberately with
+`instatrace update --rollback`.
+
+### Update installed but the old version still runs
+
+Python has already imported the old modules. Restart the process, or use
+**Restart** in the Update center. The pending marker is
+`updates/restart-required`.
+
+### Install is blocked while scans are running
+
+Pause, cancel or finish all scans in the dashboard, then retry. This prevents
+database migration from racing an active scan.
+
+### `Restart is available from the CLI process that launched the dashboard`
+
+Self-restart is disabled for embedded/test servers (`INSTATRACE_DISABLE_RESTART=1`)
+or when the process command line cannot be re-executed. Stop and start
+`instatrace web` from the terminal.
+
+### Interrupted install
+
+On the next start InstaTrace reads `updates/transaction.json`, reverses partial
+swaps and restores the pre-update backup. A `recovered` history entry is
+written. If recovery reports `manual_intervention`, inspect
+`logs/updater.log`, keep the journal, and restore from `backups/` with:
+
+```bash
+instatrace update --history
+instatrace update --rollback    # select the backup interactively
+```
+
+### Auto-install does not run
+
+Auto-install requires **both** `auto_install: true` and
+`ask_before_install: false` in `config/update.json`. The default is off. Checks
+still run if `auto_check` is true.
+
+### Update settings file is corrupt
+
+InstaTrace falls back to safe defaults (auto-install off). Delete and recreate:
+
+```bash
+rm config/update.json
+instatrace update --status
+```
+
+No scan data or API keys are stored in that file.
 
 ## Local AI (v3.0)
 

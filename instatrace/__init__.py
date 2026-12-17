@@ -7,7 +7,39 @@ touches private content.
 
 from __future__ import annotations
 
-__version__ = "3.0.0"
+import os
+from pathlib import Path
+
+
+def _detect_version() -> str:
+    """Read the centralized VERSION file, then installed package metadata.
+
+    ``VERSION`` at the installation root is the single source of truth. A wheel
+    install falls back to the version recorded in its distribution metadata.
+    """
+    override = os.environ.get("INSTATRACE_VERSION_OVERRIDE", "").strip()
+    if override:
+        return override
+    candidates = [
+        Path(__file__).resolve().parent.parent / "VERSION",
+        Path(__file__).resolve().parent / "VERSION",
+    ]
+    for candidate in candidates:
+        try:
+            text = candidate.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if text:
+            return text
+    try:
+        from importlib.metadata import version
+
+        return version("instatrace")
+    except Exception:  # pragma: no cover - source tree always has VERSION
+        return "0.0.0"
+
+
+__version__ = _detect_version()
 __author__ = "Dinesh Pathro"
 
 APP_NAME = "INSTATRACE OSINT"

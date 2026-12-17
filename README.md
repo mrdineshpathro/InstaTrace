@@ -4,13 +4,13 @@
 
 ### See only what the public can see.
 
-**A local-first public Instagram intelligence toolkit — CLI + live dashboard + optional local AI.**
+**A local-first public Instagram intelligence toolkit — CLI + live dashboard + optional local AI + signed self-updates.**
 
-[![Version](https://img.shields.io/badge/version-3.0.0-22d3ee?style=flat-square)](https://github.com/mrdineshpathro/InstaTrace/releases)
+[![Version](https://img.shields.io/badge/version-7.0.0-22d3ee?style=flat-square)](https://github.com/mrdineshpathro/InstaTrace/releases)
 [![Ollama](https://img.shields.io/badge/Ollama-local%20AI-8b5cf6?style=flat-square)](docs/AI_ENGINE.md)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/tests-226%20passed-brightgreen?style=flat-square)](tests/)
+[![Tests](https://img.shields.io/badge/tests-241%20passed-brightgreen?style=flat-square)](tests/)
 [![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/Kali%20%7C%20Termux-ready-8b5cf6?style=flat-square)](docs/TROUBLESHOOTING.md)
 
@@ -26,12 +26,10 @@
 > result in SQLite plus a self-contained HTML report, CSV, JSON and plain-text
 > link lists.
 >
-> **Version 3.0** adds an **optional local AI intelligence engine** powered by
-> Ollama: result classification, false-positive and duplicate review, scan
-> summaries, research notes, source-cited reports, natural-language questions and
-> dork suggestions. It reads only results already saved in SQLite, never calls a
-> cloud AI and never starts a model in the background. The v2 live dashboard and
-> every v1 CLI workflow remain intact.
+> **Version 7.0** adds a **secure self-update system**: signed GitHub releases,
+> SHA-256 verification, transactional installs, automatic backups, rollback and
+> an Update center in the CLI and dashboard. Auto-install is off by default.
+> Every scan, report, AI analysis and v1–v3 workflow remains intact.
 
 <table>
 <tr>
@@ -66,7 +64,7 @@
 
 <div align="center">
 
-**v3.0.0** · Developer **[Dinesh Pathro](https://github.com/mrdineshpathro)** · [GitHub](https://github.com/mrdineshpathro) · [Instagram](https://www.instagram.com/mr_dineshpatro) · [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
+**v7.0.0** · Developer **[Dinesh Pathro](https://github.com/mrdineshpathro)** · [GitHub](https://github.com/mrdineshpathro) · [Instagram](https://www.instagram.com/mr_dineshpatro) · [Buy me a coffee](https://buymeacoffee.com/mrdineshpathro)
 
 </div>
 
@@ -76,33 +74,34 @@
 > never solves or evades a CAPTCHA. You are responsible for authorization,
 > legality and minimization.
 
-<a id="whats-new-in-30"></a>
+<a id="whats-new-in-70"></a>
 
-## ✨ What's new in 3.0
+## ✨ What's new in 7.0
 
 | | Upgrade | What it means |
 | --- | --- | --- |
-| 🧠 | **Local AI engine** | Optional Ollama analyst for saved results; no cloud AI, no API key, no background inference |
-| 🔎 | **Result intelligence** | AI category, verification assistance, confidence, false-positive and duplicate review for every evidence row |
-| 🧾 | **Grounded summaries** | Scan summaries and research notes built only from local evidence, with a source URL on every finding |
-| 💬 | **Ask your evidence** | Natural-language questions over a scan's SQLite records, with validated citations |
-| 📄 | **Source-cited reports** | `ai_report.md`, `ai_findings.json`, `research_notes.md` and an AI section in the offline HTML report |
-| 🪄 | **AI dork suggestions** | Public-content discovery queries validated to contain the target username and reject credential/private queries |
-| 🖥️ | **AI model settings** | Dedicated page for model choice, endpoint, context, output, timeout, batch size, GPU layers and CPU threads |
-| 🪶 | **Small-machine defaults** | 4096-token context, 2-minute keep-alive, batch isolation and manual unload for 8 GB RAM / 4 GB VRAM |
+| 🔏 | **Signed releases** | Ed25519 signature over `SHA256SUMS` plus SHA-256 checks; unsigned or corrupt packages are rejected |
+| 🔄 | **Secure self-update** | Check, download, verify, back up, migrate, health-check, activate and restart from CLI or dashboard |
+| 🧯 | **Rollback & recovery** | Transaction journal, automatic restore on failure, manual rollback, interrupted-install recovery |
+| 📡 | **Stable & beta channels** | Semver comparison, publication date, release notes, asset selection, GitHub rate-limit and offline handling |
+| 🧭 | **Update center UI** | Installed/latest versions, download size, progress, settings, history, backups, notification dot |
+| 🛡️ | **Off by default** | Auto-install requires explicit opt-in; scans must be idle; user data is never overwritten |
+| 🧰 | **Release automation** | Deterministic archives, manifest, checksums, signer, validator and tag-gated GitHub Actions workflow |
 
 <details>
-<summary><b>📦 Everything from v1 and v2 is still here</b> — all 12 original menu actions, option 13 web dashboard, v3 option 14 local AI analysis, CLI commands, providers, dorks, imports, plugins, SQLite history, resumable scans, reports, authentication and CSP.</summary>
+<summary><b>📦 Everything from v1–v3 is still here</b> — all 14 previous menu actions, web dashboard, local AI analysis, CLI commands, providers, dorks, imports, plugins, SQLite history, resumable scans, reports, authentication and CSP.</summary>
 
-The AI layer is additive and read-only. It does not alter the scanner, base URL
-categories, verification levels, report layout or database records. See the
-[CHANGELOG](CHANGELOG.md) and [AI engine guide](docs/AI_ENGINE.md).
+Updates are additive to the local-first model. Release notes are treated as
+untrusted text, no shell command is ever taken from GitHub metadata, and
+`results/`, `database/` and `config/` are outside the activation allow-list.
+See the [CHANGELOG](CHANGELOG.md), [secure updates guide](docs/UPDATES.md) and
+[publisher guide](docs/RELEASING.md).
 
 </details>
 
 ## 🧭 Table of contents
 
-- [✨ What's new in 3.0](#whats-new-in-30)
+- [✨ What's new in 7.0](#whats-new-in-70)
 - [🌟 Feature tour](#feature-tour)
 - [🧭 How it works](#how-it-works)
 - [🧰 Requirements](#requirements)
@@ -128,6 +127,7 @@ categories, verification levels, report layout or database records. See the
 - [🧠 Local AI engine](#local-ai-engine)
   - [🦙 Install and choose a model](#install-and-choose-a-model)
   - [🔒 AI safety rules](#ai-safety-rules)
+- [🔄 Secure updates](#secure-updates)
 - [🔌 Web API map](#web-api-map)
 - [🎯 Confidence and verification](#confidence-and-verification)
 - [🗄️ Database and resuming scans](#database-and-resuming-scans)
@@ -171,6 +171,7 @@ categories, verification levels, report layout or database records. See the
 | 🧾 AI reports & notes | Grounded summaries, research notes and source-cited Markdown/JSON artifacts — every finding links to its stored source URL |
 | 💬 Evidence Q&A | Natural-language questions answered only from a scan's local records, with validated citations |
 | 🪄 AI dorks | Public-content query suggestions, validated against the target username and blocked from credential/private terms |
+| 🔏 Secure updates | Signed GitHub releases, SHA-256 verification, transactional installs, backups, rollback and restart |
 | 🛡️ Safety | Read-only, rate-limited, no telemetry, private local reports, no Instagram credentials, no cloud AI |
 
 <a id="how-it-works"></a>
@@ -219,6 +220,10 @@ reports. That is why CLI scans appear instantly in web history and vice versa.
 The AI defaults target **8 GB RAM and a 4 GB NVIDIA GTX 1650**: `qwen2.5:3b`
 (about 2 GB), a 4096-token context, automatic GPU layer placement and a
 2-minute keep-alive. CPU-only execution is supported (`num_gpu = 0`).
+
+Optional self-updates require outbound HTTPS to `api.github.com` and the release
+asset host. See [Secure updates](docs/UPDATES.md) for channels, settings and the
+verification model.
 
 Runtime dependencies are listed in [`requirements.txt`](requirements.txt):
 `httpx`, `beautifulsoup4`, `rich`, `typer`, `jinja2`, `fastapi`, `uvicorn`,
@@ -315,6 +320,22 @@ In the dashboard, open **AI models** to choose the model and **AI engine** to
 analyse the selected scan. Turning off **Enable local AI processing** blocks
 analysis, questions and dork suggestions.
 Full guide: [`docs/AI_ENGINE.md`](docs/AI_ENGINE.md).
+
+### 🔄 Secure updates in 60 seconds
+
+```bash
+instatrace --version          # installed version + cached update state
+instatrace update --check     # read-only GitHub release check
+instatrace update             # download, verify, confirm and install
+instatrace update --status    # channel, latest release, progress
+instatrace update --rollback  # restore the newest code backup
+```
+
+Every package is checked against a publisher signature and SHA-256 before any
+file is touched. Installs create a backup of code, a consistent SQLite copy and
+`config.toml`; failures restore the previous version automatically. Auto-install
+is disabled unless you enable it in `config/update.json` or the dashboard.
+Full guide: [`docs/UPDATES.md`](docs/UPDATES.md).
 
 <a id="interactive-menu"></a>
 
@@ -633,7 +654,7 @@ and troubleshooting.
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  ◈ INSTATRACE OSINT   v3.0.0                         CPU 12%  RAM 41%  DISK 58% │
+│  ◈ INSTATRACE OSINT   v7.0.0                         CPU 12%  RAM 41%  DISK 58% │
 ├──────────────┬───────────────────────────────────────────────────────────────┤
 │  ◈ Overview   │  New discovery scan                    ● LIVE                 │
 │  ⌁ Results  5 │  @ cyber_owl_demo   [profile] [posts] [reels] [mentions]      │
@@ -642,15 +663,17 @@ and troubleshooting.
 │  ❝ Comments   ├───────────────────────────────────────────────────────────────┤
 │  ✦ AI engine   │  ACTIVE SCAN  @cyber_owl_demo        RUNNING   00:42          │
 │  ⚙ AI models   │  [██████████████░░░░░░░░░░] 58%   23 / 40 queries   17 URLs   │
-│  ⚙ Settings    │  module: posts · querying public indexes…                      │
-│  ⓘ Version     │  ✓ Connector ready  →  4 hits, 2 new URLs                      │
+│  ⇧ Updates     │  module: posts · querying public indexes…                      │
+│  ⚙ Settings    │  ✓ Connector ready  →  4 hits, 2 new URLs                      │
+│  ⓘ Version     │  Signed release check: up to date                              │
 ├──────────────┴───────────────────────────────────────────────────────────────┤
 │  5 URLs · 3 confirmed · 2 unverified    [Files] [Download all] [HTML][JSON][CSV][TXT] │
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
 The real dashboard adds a live event log, search/filter facets, sortable tables,
-source attribution, import upload, AI views, settings and a system/version view.
+source attribution, import upload, AI views, settings, an Update center with
+signed release progress/rollback and a system/version view.
 See [`docs/WEB_DASHBOARD.md`](docs/WEB_DASHBOARD.md) for the complete tour.
 
 <a id="local-ai-engine"></a>
@@ -748,6 +771,38 @@ Full details and API reference: [`docs/AI_ENGINE.md`](docs/AI_ENGINE.md).
 
 <a id="web-api-map"></a>
 
+<a id="secure-updates"></a>
+
+## 🔄 Secure updates
+
+InstaTrace can update itself without trusting GitHub blindly. The updater
+fetches release metadata, selects stable or beta by semantic version, downloads
+the release archive and refuses it unless **both** the detached Ed25519
+signature over `SHA256SUMS` and the archive SHA-256 match the embedded publisher
+key. It then backs up code, the SQLite database and configuration, writes a
+transaction journal, installs dependencies, runs versioned migrations, performs
+staged and activated health checks, atomically swaps only allow-listed code
+paths, records history and writes a restart marker.
+
+| Control | CLI | Dashboard |
+| --- | --- | --- |
+| Check | `instatrace update --check` | Update center → Check |
+| Install | `instatrace update` | Download → Install |
+| Status | `instatrace update --status` | Update center summary |
+| History | `instatrace update --history` | Update history table |
+| Rollback | `instatrace update --rollback` | Rollback button |
+| Channel | `--channel stable\|beta` | Channel selector |
+| Restart | restart the process | Restart button |
+
+Auto-check runs at startup and every 24 hours by default. **Auto-install is
+off**, downgrades are refused, installs are blocked while scans run, and
+`results/`, `database/`, `config/`, API keys, AI model settings and plugins are
+never overwritten. Release notes are displayed as escaped text and never
+executed.
+
+See [Secure updates](docs/UPDATES.md), [release instructions](docs/RELEASING.md)
+and the [v7.0.0 notes](docs/releases/v7.0.0.md).
+
 ## 🔌 Web API map
 
 The dashboard is also an API. All routes are same-origin and protected by the
@@ -766,7 +821,10 @@ dashboard token when authentication is enabled. Interactive docs live at
 | `POST` | `/api/scans/{id}/pause` / `resume` / `cancel` | Control a managed scan |
 | `POST` | `/api/imports` | Upload an authorized likes/comments export |
 | `GET` / `PUT` | `/api/settings` | Read/update rate limits, providers, keys, token and AI settings |
-| `GET` | `/api/system` / `version` / `updates/check` | Monitoring, build info and release check |
+| `GET` | `/api/system` / `version` / `updates/check` | Monitoring, build info and cached/forced release check |
+| `GET` | `/api/updates/center` / `progress` / `history` | Update status, progress, backups and history |
+| `GET` / `PUT` | `/api/updates/settings` | Read or update auto-check, channel, install policy and retention |
+| `POST` | `/api/updates/check` / `download` / `install` / `rollback` / `restart` | Secure update workflow (install/rollback require confirmation) |
 | `GET` | `/api/ai/status` / `/api/ai/models` | Ollama availability, installed models and loaded state |
 | `POST` | `/api/ai/model` / `/api/ai/unload` | Validate/save the default model or free RAM/VRAM |
 | `GET` | `/api/scans/{id}/ai` | Latest AI analysis, findings, notes, questions and dorks |
@@ -939,7 +997,8 @@ you trust.
 | `instatrace ai report ID [--output FILE]` | Print/save the source-cited Markdown report |
 | `instatrace ai unload [--model M]` | Ask Ollama to free RAM/VRAM |
 | `instatrace config [--init] [--show] [--set section.key=value] [--path FILE]` | Manage configuration |
-| `instatrace --version` | Version and links |
+| `instatrace update [--check\|--status\|--history\|--rollback\|--auto\|--download\|--channel stable\|beta] [--restore-data] [--yes]` | Secure signed self-update, status, history and rollback |
+| `instatrace --version` | Version, links and cached update state |
 
 Global help: `instatrace --help`, and `instatrace <command> --help` for options.
 
@@ -1002,7 +1061,7 @@ ruff check .
 | Check | Command | Status |
 | :--- | :--- | :---: |
 | Lint | `ruff check .` | ✅ clean |
-| Tests | `pytest -q` | ✅ 226 passed |
+| Tests | `pytest -q` | ✅ 241 passed |
 | JS syntax | `node --check instatrace/web/static/app.js` | ✅ clean |
 | Package build | `python -m build` | ✅ wheel + sdist |
 | Web smoke | `instatrace web --help` + TestClient | ✅ dashboard shell + assets |
@@ -1051,7 +1110,12 @@ instatrace/
 ├── workspace.py      # result folders, archiving, scan log
 ├── utils.py          # validation and safe file helpers
 └── assets/           # ASCII banner
-docs/                 # usage, architecture, AI engine, ethics, troubleshooting
+updater/              # v7 checker, downloader, verifier, installer, backup, rollback,
+                      #    migration, scheduler and manager
+scripts/              # release builder, signer, validator, notes and version check
+VERSION               # single source of truth for the installed version
+config/update.json    # update policy (auto-install false by default)
+docs/                 # usage, architecture, AI engine, updates, releasing, ethics
 examples/             # synthetic sample report + sample export
 modules/              # optional user plugins (one example)
 scripts/              # helper to regenerate the sample report
@@ -1078,6 +1142,11 @@ See [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md). Common cases:
 | No AI models listed | `ollama pull qwen2.5:3b`, then refresh; InstaTrace never downloads models |
 | AI CUDA OOM | Set GPU layers to `0` (CPU) or lower it; use a 3B Q4 model and 4096 context |
 | AI answer unsupported | It cited no saved source; ask a narrower question or scan deeper |
+| Update check says rate limited | Wait for the GitHub reset or set `INSTATRACE_GITHUB_TOKEN` |
+| Update signature/checksum failed | Do not install; delete `updates/downloads/` and retry, or report the release |
+| Installed update still shows old version | Restart InstaTrace; the restart marker is in `updates/restart-required` |
+| Update blocked while scanning | Pause, cancel or finish scans, then retry |
+| Update center cannot restart | Restart from the terminal; embedded/test servers disable self-restart |
 
 <a id="faq"></a>
 

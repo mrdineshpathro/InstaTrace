@@ -6,6 +6,7 @@ import asyncio
 import io
 import platform
 import sys
+import threading
 import time
 import zipfile
 from collections.abc import Iterator
@@ -26,6 +27,8 @@ from fastapi import (
 )
 from fastapi.responses import Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
+
+from updater import UpdateError, UpdateManager
 
 from .. import (
     APP_NAME,
@@ -59,6 +62,8 @@ from .schemas import (
     AIModelRequest,
     ScanRequest,
     SettingsUpdate,
+    UpdateActionRequest,
+    UpdateSettingsUpdate,
 )
 from .system import system_metrics
 from .updates import check_for_updates
@@ -114,6 +119,13 @@ def get_db(request: Request) -> Iterator[Database]:
 DB = Annotated[Database, Depends(get_db)]
 CFG = Annotated[AppConfig, Depends(get_config)]
 MGR = Annotated[ScanManager, Depends(get_manager)]
+
+
+def get_update_manager(request: Request) -> UpdateManager:
+    return request.app.state.update_manager
+
+
+UPD = Annotated[UpdateManager, Depends(get_update_manager)]
 
 
 def _safe_username(value: str) -> str:
@@ -217,6 +229,7 @@ def version_info(request: Request, db: DB, config: CFG, manager: MGR) -> dict[st
         "modules": module_names(),
         "depth": DEPTHS,
         "ai": config.to_public_dict().get("ai", {}),
+        "updates": request.app.state.update_manager.summary(),
     }
 
 
@@ -232,8 +245,9 @@ def system_info(config: CFG, manager: MGR) -> dict[str, Any]:
 
 
 @router.get("/updates/check")
-async def update_check(force: bool = False) -> dict[str, Any]:
-    return await check_for_updates(force=force)
+async def update_check(request: Request, force: bool = False) -> dict[str, Any]:
+    manager: UpdateManager = request.app.state.update_manager
+    return await check_for_updates(force=force, manager=manager)
 
 
 @router.get("/providers")
@@ -918,10 +932,117 @@ def bootstrap(request: Request, db: DB, config: CFG, manager: MGR) -> dict[str, 
             "formats": ["html", "csv", "json"],
         },
         "ai": config.to_public_dict().get("ai", {}),
+        "updates": request.app.state.update_manager.summary(),
         "scans": scans,
         "jobs": manager.active_jobs(),
         "system": system_metrics(config.root),
     }
+
+
+# --------------------------------------------------------------- update API
+def _update_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, UpdateError):
+        return HTTPException(status_code=409, detail=str(exc))
+    return HTTPException(status_code=500, detail=f"Update operation failed: {exc}")
+
+
+@router.get("/updates/center")
+async def update_center(upd: UPD, force: bool = False) -> dict[str, Any]:
+    if force:
+        await run_in_threadpool(upd.check, force=True)
+    return upd.status()
+
+
+@router.post("/updates/check")
+async def update_check_action(payload: UpdateActionRequest, upd: UPD) -> dict[str, Any]:
+    try:
+        result = await run_in_threadpool(
+            upd.check,
+            force=True,
+            channel=payload.channel,
+            persist_channel=bool(payload.channel),
+        )
+    except Exception as exc:
+        raise _update_error(exc) from exc
+    return result | {"center": upd.status()}
+
+
+@router.get("/updates/progress")
+def update_progress(upd: UPD) -> dict[str, Any]:
+    return {"progress": upd.progress_dict(), "status": upd.summary()}
+
+
+@router.get("/updates/history")
+def update_history(upd: UPD) -> dict[str, Any]:
+    return {"history": upd.history.recent(limit=50), "backups": upd.rollback_manager.list()}
+
+
+@router.get("/updates/settings")
+def updates_settings_get(upd: UPD) -> dict[str, Any]:
+    return {"settings": upd.settings.public_dict(), "status": upd.summary()}
+
+
+@router.put("/updates/settings")
+def updates_settings_save(payload: UpdateSettingsUpdate, upd: UPD) -> dict[str, Any]:
+    try:
+        settings = upd.update_settings(payload.changes())
+    except Exception as exc:
+        raise _update_error(exc) from exc
+    return {"settings": settings.public_dict(), "status": upd.summary()}
+
+
+@router.post("/updates/download")
+async def update_download(payload: UpdateActionRequest, upd: UPD) -> dict[str, Any]:
+    try:
+        progress = upd.start_download(actor="web")
+    except Exception as exc:
+        raise _update_error(exc) from exc
+    return {"started": True, "progress": progress, "center": upd.status()}
+
+
+@router.post("/updates/install")
+async def update_install(payload: UpdateActionRequest, request: Request, upd: UPD) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=409, detail="Installation requires explicit confirmation.")
+    manager: ScanManager = request.app.state.manager
+    if manager.stats().get("active"):
+        raise HTTPException(status_code=409, detail="Pause, cancel or finish all scans before installing an update.")
+    try:
+        progress = upd.start_install(actor="web")
+    except Exception as exc:
+        raise _update_error(exc) from exc
+    return {"started": True, "progress": progress, "center": upd.status()}
+
+
+@router.post("/updates/rollback")
+async def update_rollback(payload: UpdateActionRequest, upd: UPD) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=409, detail="Rollback requires explicit confirmation.")
+    try:
+        result = await run_in_threadpool(
+            upd.rollback,
+            payload.backup_id,
+            actor="web",
+            restore_data=payload.restore_data,
+        )
+    except Exception as exc:
+        raise _update_error(exc) from exc
+    return {"result": result, "center": upd.status()}
+
+
+@router.post("/updates/restart")
+def update_restart(payload: UpdateActionRequest, request: Request, upd: UPD) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=409, detail="Restart requires explicit confirmation.")
+    if not upd.installer.restart_required():
+        raise HTTPException(status_code=409, detail="No installed update is waiting for a restart.")
+    callback = getattr(request.app.state, "restart_callback", None)
+    if callback is None:
+        raise HTTPException(status_code=503, detail="Restart is available from the CLI process that launched the dashboard.")
+    timer = threading.Timer(0.7, callback)
+    timer.daemon = True
+    timer.start()
+    return {"restarting": True, "version": upd.current_version}
 
 
 # ------------------------------------------------------------------- AI API

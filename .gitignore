@@ -27,6 +27,10 @@ coverage.xml
 !/database/.gitkeep
 # Real configuration can contain API keys.
 /config/config.toml
+# Update runtime state (downloads, journals, locks, logs, backups).
+/updates/
+/backups/
+/logs/
 
 # --- Editors / OS -------------------------------------------------------
 .idea/

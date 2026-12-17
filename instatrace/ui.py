@@ -47,6 +47,7 @@ MENU_OPTIONS: tuple[tuple[str, str, str], ...] = (
     ("12", "exit", "Exit"),
     ("13", "web", "Launch the web dashboard"),
     ("14", "ai", "Local AI analysis of a saved scan"),
+    ("15", "update", "Check for and install updates"),
 )
 
 
@@ -81,7 +82,23 @@ def banner(console: Console | None = None, compact: bool | None = None) -> Conso
     info.append("Instagram  ", style="dim")
     info.append(f"{INSTAGRAM_URL}\n", style="bright_magenta underline")
     info.append("Support    ", style="dim")
-    info.append(f"{SUPPORT_URL}", style="bright_yellow underline")
+    info.append(f"{SUPPORT_URL}\n", style="bright_yellow underline")
+    info.append("Update     ", style="dim")
+    try:
+        from updater import UpdateManager
+
+        summary = UpdateManager().summary()
+        if summary.get("update_available"):
+            info.append(
+                f"v{summary.get('latest')} available — instatrace update",
+                style="yellow",
+            )
+        elif summary.get("checked_at"):
+            info.append("up to date", style="green")
+        else:
+            info.append("not checked — instatrace update --check", style="dim")
+    except Exception:  # update status must never break the banner
+        info.append("unavailable", style="dim")
 
     console.print()
     console.print(Group(*lines))
@@ -158,6 +175,7 @@ def render_menu(console: Console) -> None:
         "exit": "leave InstaTrace",
         "web": "launch the local web dashboard on 127.0.0.1:8080",
         "ai": "analyse saved evidence with local Ollama (no cloud)",
+        "update": "verify, install or roll back a signed GitHub release",
     }
     for key, action, label in MENU_OPTIONS:
         style = "bold red" if action == "exit" else ""

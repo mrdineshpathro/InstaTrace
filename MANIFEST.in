@@ -1,4 +1,5 @@
 include README.md
+include VERSION
 include CHANGELOG.md
 include LICENSE
 include SECURITY.md
@@ -10,6 +11,7 @@ include install-termux.sh
 include main.py
 include pyproject.toml
 recursive-include instatrace *.py
+recursive-include updater *.py
 recursive-include instatrace/templates *.j2
 recursive-include instatrace/assets *.txt
 recursive-include instatrace/web/templates *.html
@@ -18,8 +20,8 @@ recursive-include docs *.md
 recursive-include examples *
 recursive-include tests *.py *.json *.html
 recursive-include modules *.py *.md
-recursive-include scripts *.py
-recursive-include config *.toml
+recursive-include scripts *.py *.sh
+recursive-include config *.toml *.json
 include database/.gitkeep
 include results/.gitkeep
 global-exclude __pycache__ *.py[cod] *.egg-info .DS_Store

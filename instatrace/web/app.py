@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 import webbrowser
@@ -16,6 +17,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from updater import UpdateManager, UpdateScheduler
+
 from .. import (
     APP_NAME,
     DEVELOPER,
@@ -26,7 +29,7 @@ from .. import (
     WEB_DASHBOARD_URL,
     __version__,
 )
-from ..config import AppConfig, load_config, set_config_value
+from ..config import AppConfig, load_config, project_root, set_config_value
 from .api import router as api_router
 from .auth import (
     COOKIE_MAX_AGE,
@@ -53,6 +56,17 @@ def _safe_next(value: str | None) -> str:
     return target
 
 
+def _restart_process() -> None:
+    """Replace the current process with the same command line.
+
+    No shell is involved; the executable and argument vector are already
+    trusted local values. The browser reconnects after uvicorn restarts.
+    """
+    executable = sys.executable
+    arguments = [executable, *sys.argv]
+    os.execv(executable, arguments)
+
+
 def create_app(
     config: AppConfig | None = None,
     *,
@@ -60,24 +74,44 @@ def create_app(
     web_settings: WebSettings | None = None,
     config_overrides: dict[str, Any] | None = None,
     recover_stale: bool = True,
+    update_manager: UpdateManager | None = None,
+    start_update_scheduler: bool = False,
 ) -> FastAPI:
     """Build the ASGI app.
 
-    Tests call this directly; the CLI launcher adds ``uvicorn`` on top.
+    Background update checks are opt-in for embedded/test callers; the CLI
+    launcher ``serve`` enables them explicitly. Tests call this directly (with
+    ``start_update_scheduler=False``); the launcher adds ``uvicorn`` on top.
     """
     config = config or load_config()
     settings = web_settings or WebSettings.load(config)
     manager = manager or ScanManager(config)
     manager.config = config
+    if update_manager is None:
+        # The updater always operates on the code installation, not on a
+        # temporary data directory used by tests or embedded callers.
+        update_root = config.root if (config.root / "VERSION").is_file() else project_root()
+        update_manager = UpdateManager(
+            update_root,
+            database_path=config.database(),
+            config_path=config.config_path,
+        )
+    updates = update_manager
+    scheduler = UpdateScheduler(updates) if start_update_scheduler else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.started_at = time.time()
         if recover_stale:
             manager.recover_stale()
+        updates.recover_pending()
+        if scheduler is not None:
+            scheduler.start(startup_delay=2.0)
         try:
             yield
         finally:
+            if scheduler is not None:
+                scheduler.stop()
             await manager.shutdown()
 
     app = FastAPI(
@@ -95,6 +129,11 @@ def create_app(
     app.state.web_settings = settings
     app.state.web_token = settings.token
     app.state.started_at = time.time()
+    app.state.update_manager = updates
+    app.state.update_scheduler = scheduler
+    app.state.restart_callback = (
+        None if os.environ.get("INSTATRACE_DISABLE_RESTART") == "1" else _restart_process
+    )
 
     app.add_middleware(AuthMiddleware)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -238,6 +277,7 @@ def serve(
         config,
         web_settings=settings,
         config_overrides=config_overrides,
+        start_update_scheduler=True,
     )
 
     print()

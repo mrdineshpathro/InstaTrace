@@ -26,7 +26,7 @@ def test_version_flag(tmp_path: Path) -> None:
     result = runner.invoke(app, ["--version"], env=cli_env(tmp_path))
     assert result.exit_code == 0
     assert __version__ in result.output
-    assert __version__ == "3.0.0"
+    assert __version__ == "7.0.0"
     assert "Dinesh Pathro" in result.output
 
 
