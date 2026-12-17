@@ -1,0 +1,36 @@
+# InstaTrace example configuration. Copy to config/config.toml and edit.
+# Real config files should be mode 0600 because they may hold API keys.
+
+[general]
+# Where per-username result folders are written.
+output_dir = "results"
+request_timeout = 20.0
+max_retries = 3
+# Global cap on HTTP requests per second (politeness limit).
+rate_limit = 1.5
+# Parallel requests per host.
+concurrency = 2
+verify_tls = true
+# Open the generated HTML report in a browser automatically.
+open_reports = false
+# Optional HTTP(S) proxy, e.g. "socks5://127.0.0.1:9050".
+proxy = ""
+
+[database]
+path = "database/instatrace.db"
+
+[search]
+# Public, key-free providers: duckduckgo, bing, mojeek
+# Key-based providers: google (Custom Search JSON API), brave, serpapi
+# User-driven mode with no automated requests: manual
+providers = ["duckduckgo", "bing", "mojeek"]
+default_depth = "standard"
+
+[api_keys]
+# Prefer environment variables:
+#   INSTATRACE_GOOGLE_API_KEY, INSTATRACE_GOOGLE_CX
+#   INSTATRACE_BRAVE_API_KEY, INSTATRACE_SERPAPI_KEY
+google_api_key = ""
+google_cx = ""
+brave_api_key = ""
+serpapi_key = ""

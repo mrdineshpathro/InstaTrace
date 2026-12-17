@@ -1,0 +1,283 @@
+# Troubleshooting
+
+Every scan writes `scan.log` inside its result folder. When something looks wrong,
+read that file first — it records modules, queries, provider statuses and final
+notes.
+
+```bash
+cat results/<username>/scan.log
+instatrace history
+```
+
+## Installation
+
+### `error: externally-managed-environment` from pip
+
+Kali and recent Debian/Ubuntu block system-wide pip installs (PEP 668).
+Use the installer, which creates a virtual environment:
+
+```bash
+./install.sh
+```
+
+or manually:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+```
+
+### `python3 -m venv` fails: `ensurepip is not available`
+
+```bash
+sudo apt install python3-venv        # Debian / Kali / Ubuntu
+sudo pacman -S python                # Arch
+```
+
+### Python is too old
+
+InstaTrace requires Python 3.10+.
+
+```bash
+python3 --version
+# Termux
+pkg upgrade
+```
+
+### `instatrace: command not found`
+
+- `./install.sh --user` links the launcher to `~/.local/bin/instatrace`; make
+  sure `~/.local/bin` is on `PATH`.
+- Or run the CLI inside the environment:
+  `.venv/bin/instatrace --help`
+- Or run from the checkout: `python3 main.py --help`
+
+### Termux: `pkg install` or pip fails
+
+```bash
+pkg update && pkg upgrade
+pkg install python git tzdata
+bash install-termux.sh
+```
+
+Avoid `pip install` outside the virtualenv on Termux; system packages can be
+overwritten.
+
+## Search engines
+
+### Every query returns `blocked`
+
+The provider served a CAPTCHA/rate-limit/consent page. InstaTrace deliberately
+does **not** bypass it. Options, in order of reliability:
+
+1. Use an API key (`google`, `brave`, `serpapi`) — see README.
+2. Switch engine: `--engine mojeek`, `--engine bing`, `--engine duckduckgo`.
+3. Reduce the request rate in `config/config.toml`:
+
+   ```toml
+   [general]
+   rate_limit = 0.5
+   concurrency = 1
+   ```
+
+4. Wait and retry later; use `--resume` so finished queries are not repeated.
+5. Use manual mode:
+
+   ```bash
+   instatrace scan -u example --engine manual -m dorks
+   ```
+
+   Open the URLs from `results/example/dorks.txt`, then import a saved results
+   page:
+
+   ```bash
+   instatrace extract -u example --file ~/Downloads/results.html
+   ```
+
+### `No public URLs were discovered`
+
+Possible causes, all of which are recorded rather than guessed:
+
+- The account is private, suspended, deleted or misspelled.
+- The account is not indexed by the selected engines for those queries.
+- The engines blocked automated access (check the `blocked` query rows).
+- All queries legitimately returned zero results.
+
+Check `instatrace history`, `scan.log`, and try `instatrace providers`.
+
+### Google / Brave / SerpAPI says `skipped`
+
+The key is missing or not visible to the process.
+
+```bash
+export INSTATRACE_GOOGLE_API_KEY="..."
+export INSTATRACE_GOOGLE_CX="..."
+instatrace providers
+```
+
+Environment variables beat the config file. Google needs **both** the API key and
+the Custom Search engine ID (`cx`).
+
+### Google returns `blocked` although the key is set
+
+Quota exhausted, API not enabled, `cx` invalid, or billing not configured in the
+Google Cloud project. The provider message repeats Google's error text.
+
+## Profile discovery
+
+### Profile status `login_wall`
+
+Instagram served a logged-out login wall instead of profile metadata. InstaTrace
+does not authenticate. The scan still records indexed search results; re-run
+later or use `instagram.com/USERNAME/` in a browser manually.
+
+### Counters show `n/a`
+
+The public endpoint or HTML page did not expose the numbers. Nothing is
+estimated; `n/a` means "not publicly available at scan time".
+
+### Avatar missing
+
+`profile_pic_url` can expire. Open the profile URL for the current image.
+
+## Authorized export import
+
+### `Nothing was imported`
+
+- Make sure the download included **Likes** and **Comments** (Instagram lets you
+  choose categories).
+- Pass the ZIP file, an extracted folder, or an individual `liked_posts.json` /
+  `post_comments_1.json` file.
+- Old or partial exports may have different filenames; InstaTrace scans for files
+  whose names contain `like`, `comment` or `saved` and also parses any JSON.
+- The HTML export is supported, but JSON is more complete.
+
+### `Could not determine the account`
+
+The filename does not contain the handle (expected pattern
+`instagram-<username>-<date>.zip`). Pass it explicitly:
+
+```bash
+instatrace import --file export.zip --username example
+```
+
+InstaTrace will not guess whose export it is.
+
+### `Refusing unsafe archive path`
+
+The ZIP contains absolute or `../` paths. This is a safety guard. Re-download the
+official export; InstaTrace will not extract that archive.
+
+### Comments are missing timestamps
+
+Some export versions omit `timestamp` for comments. InstaTrace stores an empty
+timestamp rather than inventing one.
+
+### A comment appears twice
+
+Duplicate merging keys on URL + text + timestamp. Retweets/edited comments with
+the same text and URL across exports are merged; genuinely different text is
+kept as separate records.
+
+## Reports
+
+### `report.html` looks empty or the table shows nothing
+
+- Filters may be active (press **Reset**).
+- The scan may have found no URLs; check `counts` in `profile.json`.
+- Rebuild from the database:
+
+  ```bash
+  instatrace report -u example
+  ```
+
+### Old report was replaced
+
+Before each new scan, previous files move to
+`results/<username>/archive/<UTC timestamp>/`. Nothing is deleted. Restore a
+previous report by copying it back.
+
+### Report will not open on Termux
+
+```bash
+termux-setup-storage
+cp results/example/report.html ~/storage/downloads/
+```
+
+Then open the file from your phone's file manager or browser. `--open` requires
+a browser available to Termux.
+
+### Opening report.html makes external requests
+
+The dashboard itself makes none. Clicking a result or source link opens the live
+page, which may load Instagram or the search engine. The avatar is fetched from
+Instagram's CDN when displayed.
+
+## Database and resume
+
+### `No scans found for @username`
+
+Nothing has been stored for that handle yet:
+
+```bash
+instatrace scan -u username
+```
+
+### `--resume` starts a new scan
+
+Resume only applies to scans with status `running`, `interrupted` or `partial`.
+Completed scans are not resumed. Check with `instatrace history --json`.
+
+### Database is locked
+
+Another InstaTrace instance (or a long import) is writing. Wait for it to finish,
+or point `--db` at a different file. WAL mode is enabled, so concurrent readers
+are fine.
+
+### I want to start over
+
+Delete `database/instatrace.db*` (history only) and/or the username's result
+folder. There is no hidden cloud state.
+
+## Plugins
+
+### Plugin is not listed
+
+- File must be in `modules/` next to `main.py` (or `$INSTATRACE_HOME/modules`).
+- It must export `MODULE` or `MODULES`.
+- Files starting with `_` are ignored.
+- Plugin errors are printed at startup; run with a normal terminal to see them.
+
+### `Unknown module 'x'`
+
+The plugin failed to load (check the error) or the name does not match the
+`name` attribute of the module class.
+
+## Miscellaneous
+
+### Ctrl+C during a scan
+
+The run is marked interrupted. Continue with:
+
+```bash
+instatrace scan -u example --resume
+```
+
+### `Invalid Instagram username`
+
+Usernames are 1–30 characters: letters, digits, periods, underscores. Deep links
+(`/p/...`) are rejected because they are not usernames. `@handle` and full profile
+URLs are accepted.
+
+### Time zone of timestamps
+
+All InstaTrace timestamps are UTC ISO-8601 (`...Z`). Imported timestamps come
+from the export and are also normalised to UTC.
+
+### Still stuck?
+
+Open an issue with: InstaTrace version (`instatrace --version`), OS, the command
+used, and the relevant lines from `scan.log`. Never paste API keys or personal
+exports into an issue.

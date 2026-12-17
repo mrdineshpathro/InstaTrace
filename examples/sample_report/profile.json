@@ -1,0 +1,135 @@
+{
+  "tool": {
+    "name": "InstaTrace OSINT",
+    "version": "1.0.0",
+    "developer": "Dinesh Pathro",
+    "github": "https://github.com/mrdineshpathro",
+    "instagram": "https://www.instagram.com/mr_dineshpatro",
+    "support": "https://buymeacoffee.com/mrdineshpathro",
+    "disclaimer": "For authorized research and self-auditing only. Public and explicitly authorized data only."
+  },
+  "generated_at": "2026-12-17T15:45:31Z",
+  "scan": {
+    "id": 1,
+    "username": "cyber_owl_demo",
+    "status": "completed",
+    "engine": "duckduckgo,bing",
+    "depth": "standard",
+    "modules": [
+      "profile",
+      "posts",
+      "reels",
+      "mentions",
+      "comments",
+      "hashtags",
+      "external",
+      "urls"
+    ],
+    "started_at": "2026-12-17T15:45:31Z",
+    "finished_at": "2026-12-17T15:45:31Z",
+    "results_dir": "examples/sample_report",
+    "report_path": "examples/sample_report/report.html",
+    "notes": [
+      "SYNTHETIC DEMO DATA — the account cyber_owl_demo is fictional and every URL in this folder is intentionally non-existent. Generated for documentation only.",
+      "One provider was blocked",
+      "the manual engine remains available."
+    ],
+    "tool_version": "1.0.0"
+  },
+  "profile": {
+    "username": "cyber_owl_demo",
+    "url": "https://www.instagram.com/cyber_owl_demo/",
+    "status": "ok",
+    "full_name": "Cyber Owl (demo account)",
+    "biography": "Fictional OSINT educator. Privacy, verification and slow thinking.\nTalks: https://example.org/owl-talks",
+    "is_private": false,
+    "is_verified": false,
+    "is_business": true,
+    "business_category": "Education",
+    "follower_count": 1234,
+    "following_count": 56,
+    "post_count": 78,
+    "profile_pic_url": "",
+    "external_url": "https://example.org/owl?utm_source=ig",
+    "external_links": [
+      "https://example.org/owl",
+      "https://example.org/owl-talks"
+    ],
+    "contact_email": "",
+    "contact_phone": "",
+    "source": "public web_profile_info API",
+    "fetched_at": "2026-01-17T09:00:00Z",
+    "notes": "Fictional profile used for the shipped demo report."
+  },
+  "summary": {
+    "scan_id": 1,
+    "username": "cyber_owl_demo",
+    "status": "completed",
+    "engine": "duckduckgo,bing",
+    "depth": "standard",
+    "modules": [
+      "profile",
+      "posts",
+      "reels",
+      "mentions",
+      "comments",
+      "hashtags",
+      "external",
+      "urls"
+    ],
+    "queries": 8,
+    "queries_failed": 1,
+    "urls_total": 17,
+    "profiles": 1,
+    "posts": 9,
+    "reels": 3,
+    "igtv": 0,
+    "mentions": 2,
+    "comments": 2,
+    "liked": 3,
+    "external": 3,
+    "confirmed": 7,
+    "probable": 12,
+    "unverified": 0,
+    "started_at": "2026-12-17T15:45:31Z",
+    "finished_at": "2026-12-17T15:45:31Z",
+    "results_dir": "examples/sample_report",
+    "report_path": "",
+    "notes": [
+      "SYNTHETIC DEMO DATA — the account cyber_owl_demo is fictional and every URL in this folder is intentionally non-existent. Generated for documentation only.",
+      "One provider was blocked",
+      "the manual engine remains available."
+    ]
+  },
+  "counts": {
+    "profiles": 1,
+    "posts": 9,
+    "reels": 3,
+    "igtv": 0,
+    "mentions": 2,
+    "comments": 3,
+    "liked": 3,
+    "commented": 2,
+    "external": 3,
+    "hashtags": 1,
+    "total": 17,
+    "records": 19,
+    "modules": {
+      "comment_import": 2,
+      "comments": 1,
+      "external": 1,
+      "hashtags": 1,
+      "liked": 3,
+      "mentions": 2,
+      "posts": 3,
+      "profile": 4,
+      "reels": 2
+    }
+  },
+  "disclaimer": "For authorized research and self-auditing only. Public and explicitly authorized data only.",
+  "is_demo": true,
+  "bio_links": [
+    "https://example.org/owl",
+    "https://example.org/owl-talks"
+  ]
+}

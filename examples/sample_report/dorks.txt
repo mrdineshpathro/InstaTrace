@@ -1,0 +1,118 @@
+# InstaTrace dorks for @cyber_owl_demo
+# Queries are public search-engine syntax. Open them manually or run a scan.
+
+## profile
+site:instagram.com "cyber_owl_demo"
+site:instagram.com/cyber_owl_demo/
+site:instagram.com "cyber_owl_demo" "instagram photos"
+"cyber_owl_demo" instagram profile
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Fcyber_owl_demo%2F
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Fcyber_owl_demo%2F
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Fcyber_owl_demo%2F
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22instagram+photos%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22instagram+photos%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22instagram+photos%22
+[duckduckgo] https://duckduckgo.com/?q=%22cyber_owl_demo%22+instagram+profile
+[bing] https://www.bing.com/search?q=%22cyber_owl_demo%22+instagram+profile
+[mojeek] https://www.mojeek.com/search?q=%22cyber_owl_demo%22+instagram+profile
+
+## posts
+site:instagram.com/p/ "@cyber_owl_demo"
+site:instagram.com/p/ "cyber_owl_demo"
+site:instagram.com "cyber_owl_demo" "post"
+"instagram.com/p/" "cyber_owl_demo"
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Fp%2F+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Fp%2F+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Fp%2F+%22cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22post%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22post%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22post%22
+[duckduckgo] https://duckduckgo.com/?q=%22instagram.com%2Fp%2F%22+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=%22instagram.com%2Fp%2F%22+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=%22instagram.com%2Fp%2F%22+%22cyber_owl_demo%22
+
+## reels
+site:instagram.com/reel/ "@cyber_owl_demo"
+site:instagram.com/reel/ "cyber_owl_demo"
+site:instagram.com/reels/ "cyber_owl_demo"
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Freel%2F+%22%40cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Freel%2F+%22%40cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Freel%2F+%22%40cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Freel%2F+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Freel%2F+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Freel%2F+%22cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Freels%2F+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Freels%2F+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Freels%2F+%22cyber_owl_demo%22
+
+## mentions
+site:instagram.com "cyber_owl_demo" "mentioned"
+site:instagram.com "cyber_owl_demo" "tagged"
+site:instagram.com "@cyber_owl_demo" -inurl:/cyber_owl_demo/
+site:instagram.com "cyber_owl_demo" "in this photo"
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22mentioned%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22mentioned%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22mentioned%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22tagged%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22tagged%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22tagged%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22%40cyber_owl_demo%22+-inurl%3A%2Fcyber_owl_demo%2F
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22%40cyber_owl_demo%22+-inurl%3A%2Fcyber_owl_demo%2F
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22%40cyber_owl_demo%22+-inurl%3A%2Fcyber_owl_demo%2F
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22in+this+photo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22in+this+photo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22in+this+photo%22
+
+## comments
+site:instagram.com "cyber_owl_demo" "comment"
+site:instagram.com/p/ "@cyber_owl_demo" "comment"
+site:instagram.com "cyber_owl_demo" "comments"
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comment%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comment%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comment%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22+%22comment%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22+%22comment%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Fp%2F+%22%40cyber_owl_demo%22+%22comment%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comments%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comments%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+%22comments%22
+
+## hashtags
+site:instagram.com/explore/tags/ "cyber_owl_demo"
+site:instagram.com "cyber_owl_demo" hashtag
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com%2Fexplore%2Ftags%2F+%22cyber_owl_demo%22
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com%2Fexplore%2Ftags%2F+%22cyber_owl_demo%22
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com%2Fexplore%2Ftags%2F+%22cyber_owl_demo%22
+[duckduckgo] https://duckduckgo.com/?q=site%3Ainstagram.com+%22cyber_owl_demo%22+hashtag
+[bing] https://www.bing.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+hashtag
+[mojeek] https://www.mojeek.com/search?q=site%3Ainstagram.com+%22cyber_owl_demo%22+hashtag
+
+## external
+"cyber_owl_demo" "instagram" -site:instagram.com
+"cyber_owl_demo" "@cyber_owl_demo" -site:instagram.com
+
+### Ready-to-open URLs
+[duckduckgo] https://duckduckgo.com/?q=%22cyber_owl_demo%22+%22instagram%22+-site%3Ainstagram.com
+[bing] https://www.bing.com/search?q=%22cyber_owl_demo%22+%22instagram%22+-site%3Ainstagram.com
+[mojeek] https://www.mojeek.com/search?q=%22cyber_owl_demo%22+%22instagram%22+-site%3Ainstagram.com
+[duckduckgo] https://duckduckgo.com/?q=%22cyber_owl_demo%22+%22%40cyber_owl_demo%22+-site%3Ainstagram.com
+[bing] https://www.bing.com/search?q=%22cyber_owl_demo%22+%22%40cyber_owl_demo%22+-site%3Ainstagram.com
+[mojeek] https://www.mojeek.com/search?q=%22cyber_owl_demo%22+%22%40cyber_owl_demo%22+-site%3Ainstagram.com
